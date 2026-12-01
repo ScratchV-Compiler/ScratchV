@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """题册：题名 → （用哪个 body，哪种数值，哪台机器）。"""
 
-from scratchv.backend.kernels.bodies import add, fwht, matmul, reducesum
+from scratchv.backend.kernels.bodies import add, conv2d, fwht, matmul, reducesum
 
 BODIES = {
     'add': add,
     'reducesum': reducesum,
     'matmul': matmul,
     'fwht': fwht,
+    'conv2d': conv2d,
 }
 
 # 题名 → (body 名, 数值类型, 目标机器)
@@ -24,4 +25,9 @@ PROBLEMS = {
     # ScratchV杯（场次 demo）第一题：哈达玛变换，FP32。
     # 当前是 O0 基线（不展开、不分块），见 bodies/fwht.py。
     'fwht':           ('fwht',      'f32', 'rv32imf'),
+
+    # ScratchV杯（场次 demo）第二题：二维直接卷积，FP32。
+    # 形状在输入头的 int32 里；当前是对标 clang -O2 的直接卷积基线，
+    # 见 bodies/conv2d.py。
+    'conv2d':         ('conv2d',    'f32', 'rv32imf'),
 }
