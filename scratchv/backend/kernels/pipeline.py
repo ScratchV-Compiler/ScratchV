@@ -40,6 +40,8 @@ UNROLL: dict[str, int] = {
     # ScratchV杯第一题：当前是 O0 基线（DEVELOPMENT.md 第 7 章那类"新循环形态"，
     # 不套 unrolled_loop），固定不展开。以后做展开时在这里填实测量。
     'fwht': 1,
+    # ScratchV杯第二题：同样固定不展开 —— baseline 只描述直接卷积本身。
+    'conv2d': 1,
 }
 
 # 寄存器分块 (mr, nr)（DEVELOPMENT.md §6.3）。(0,0) = 走通用三重循环。
