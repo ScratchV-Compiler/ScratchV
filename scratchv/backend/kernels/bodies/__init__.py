@@ -23,7 +23,7 @@ PROBLEMS = {
     'matmul':         ('matmul',    'q16', 'rv32im'),
 
     # ScratchV杯（场次 demo）第一题：哈达玛变换，FP32。
-    # 当前是 O0 基线（不展开、不分块），见 bodies/fwht.py。
+    # 可调优生成器：radix 融合 / 指针递推 / 循环展开，见 bodies/fwht.py。
     'fwht':           ('fwht',      'f32', 'rv32imf'),
 
     # ScratchV杯（场次 demo）第二题：二维直接卷积，FP32。
