@@ -27,7 +27,7 @@ PROBLEMS = {
     'fwht':           ('fwht',      'f32', 'rv32imf'),
 
     # ScratchV杯（场次 demo）第二题：二维直接卷积，FP32。
-    # 形状在输入头的 int32 里；当前是对标 clang -O2 的直接卷积基线，
-    # 见 bodies/conv2d.py。
+    # 形状在输入头的 int32 里；可调优生成器（输出通道分块 / 输入通道展开 /
+    # c 最内层），见 bodies/conv2d.py。
     'conv2d':         ('conv2d',    'f32', 'rv32imf'),
 }

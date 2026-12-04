@@ -40,7 +40,8 @@ UNROLL: dict[str, int] = {
     # ScratchV杯第一题：fwht 的展开/融合参数在 bodies/fwht.py 的 FwhtConfig 里，
     # 不走这张表。这里留 1 表示"不额外覆盖"；用 `--set unroll=…` 调它。
     'fwht': 1,
-    # ScratchV杯第二题：同样固定不展开 —— baseline 只描述直接卷积本身。
+    # ScratchV杯第二题：conv2d 的开关在 bodies/conv2d.py 的 Conv2dConfig 里，
+    # 同样不走这张表；用 `--set oc_block=… --set c_unroll=…` 调它。
     'conv2d': 1,
 }
 
@@ -105,6 +106,10 @@ def build_program(problem: str, unroll: int | None = None,
     blk = BLOCKING.get(problem, (0, 0))
     if body_name == 'fwht':
         cfg = body.FwhtConfig(**config) if config else body.FwhtConfig()
+        text = '\n'.join(body.build(target, dtype, u, cfg))
+    elif body_name == 'conv2d':
+        cfg = (body.Conv2dConfig(**config) if config
+               else body.Conv2dConfig())
         text = '\n'.join(body.build(target, dtype, u, cfg))
     elif body_name == 'matmul':
         text = '\n'.join(body.build(target, dtype, u, blk))
