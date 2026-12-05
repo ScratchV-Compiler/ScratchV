@@ -43,6 +43,9 @@ UNROLL: dict[str, int] = {
     # ScratchV杯第二题：conv2d 的开关在 bodies/conv2d.py 的 Conv2dConfig 里，
     # 同样不走这张表；用 `--set oc_block=… --set c_unroll=…` 调它。
     'conv2d': 1,
+    # ScratchV杯第三题：spgemm 的开关在 bodies/spgemm.py 的 SpgemmConfig 里，
+    # 用 `--set b_build=… --set short_row=…` 调它。
+    'spgemm': 1,
 }
 
 # 寄存器分块 (mr, nr)（DEVELOPMENT.md §6.3）。(0,0) = 走通用三重循环。
@@ -110,6 +113,10 @@ def build_program(problem: str, unroll: int | None = None,
     elif body_name == 'conv2d':
         cfg = (body.Conv2dConfig(**config) if config
                else body.Conv2dConfig())
+        text = '\n'.join(body.build(target, dtype, u, cfg))
+    elif body_name == 'spgemm':
+        cfg = (body.SpgemmConfig(**config) if config
+               else body.SpgemmConfig())
         text = '\n'.join(body.build(target, dtype, u, cfg))
     elif body_name == 'matmul':
         text = '\n'.join(body.build(target, dtype, u, blk))

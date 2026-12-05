@@ -20,8 +20,8 @@ def main(argv=None) -> int:
     ap.add_argument('--unroll', type=int, default=None,
                     help='展开因子（2 的幂）；省略则用实测表')
     ap.add_argument('--set', action='append', default=[], metavar='K=V',
-                    help='覆盖生成器开关（fwht / conv2d），如 --set radix=8 '
-                         '--set oc_block=4；可重复')
+                    help='覆盖生成器开关（fwht / conv2d / spgemm），如 --set radix=8 '
+                         '--set oc_block=4 --set short_row=2；可重复')
     ap.add_argument('--list', action='store_true', help='列出所有题名')
     args = ap.parse_args(argv)
 
@@ -43,8 +43,8 @@ def main(argv=None) -> int:
         except ValueError:
             ap.error(f'--set {item!r} 的值必须是整数')
 
-    if overrides and PROBLEMS[args.problem][0] not in ('fwht', 'conv2d'):
-        ap.error('--set 只对 fwht / conv2d 有效')
+    if overrides and PROBLEMS[args.problem][0] not in ('fwht', 'conv2d', 'spgemm'):
+        ap.error('--set 只对 fwht / conv2d / spgemm 有效')
 
     text = build_program(args.problem, args.unroll, overrides or None)
 
