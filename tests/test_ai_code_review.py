@@ -434,13 +434,13 @@ def write_review_inputs(tmp_path, p, prompt="prompt"):
     return plan_path, prompt_path
 
 
-def test_review_payload_uses_glm_without_reasoning():
+def test_review_payload_uses_flash_lite_without_reasoning():
     payloads = []
     def request(payload, _key):
         payloads.append(payload)
         return ok()
     assert review.review_file(file(), "prompt", "test-key", request=request)["status"] == "reviewed"
-    assert payloads[0]["model"] == "glm-5.2" and payloads[0]["reasoning_effort"] == "none"
+    assert payloads[0]["model"] == "sensenova-6.8-flash-lite" and payloads[0]["reasoning_effort"] == "none"
 
 
 def test_truncated_response_is_a_file_failure_not_a_crash():
