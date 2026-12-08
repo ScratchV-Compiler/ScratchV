@@ -434,13 +434,16 @@ def write_review_inputs(tmp_path, p, prompt="prompt"):
     return plan_path, prompt_path
 
 
-def test_review_payload_uses_glm_without_reasoning():
+def test_review_payload_uses_ecnu_plus_without_thinking():
     payloads = []
     def request(payload, _key):
         payloads.append(payload)
         return ok()
     assert review.review_file(file(), "prompt", "test-key", request=request)["status"] == "reviewed"
-    assert payloads[0]["model"] == "glm-5.2" and payloads[0]["reasoning_effort"] == "none"
+    assert payloads[0]["model"] == review.MODEL == "ecnu-plus"
+    assert payloads[0]["thinking"] == {"type": "disabled"}
+    assert "reasoning_effort" not in payloads[0]
+    assert payloads[0]["max_tokens"] == 8192
 
 
 def test_truncated_response_is_a_file_failure_not_a_crash():
@@ -479,6 +482,7 @@ def test_elapsed_is_recorded_with_injected_clock():
 
 
 def test_missing_key_warns_only_for_reviewable_files(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("ECNU_API_KEY", raising=False)
     monkeypatch.delenv("SENSENOVA_API_KEY", raising=False)
     p = review.make_plan({"repository": "owner/repo", "pr_number": 1, "head": "abc", "head_after": "abc",
                           "changed_files": 3,
@@ -493,6 +497,7 @@ def test_missing_key_warns_only_for_reviewable_files(tmp_path, monkeypatch, caps
 
 
 def test_annotation_escapes_untrusted_filename(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("ECNU_API_KEY", raising=False)
     monkeypatch.delenv("SENSENOVA_API_KEY", raising=False)
     name = "100%\r\nodd.py"
     p = review.make_plan({"repository": "owner/repo", "pr_number": 1, "head": "abc", "head_after": "abc",
