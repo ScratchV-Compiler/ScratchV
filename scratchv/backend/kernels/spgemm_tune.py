@@ -35,7 +35,8 @@ from scratchv.backend.kernels.tuning import Bench, regions
 from scratchv.backend.kernels.tuning.cases import (parse_range,
                                                    parse_spgemm_shape,
                                                    spgemm_random_cases)
-from scratchv.backend.kernels.tuning.sweep import (parse_grid,
+from scratchv.backend.kernels.tuning.sweep import (emit_command,
+                                                   parse_grid,
                                                    parse_overrides,
                                                    print_rows,
                                                    rank_records)
@@ -118,6 +119,7 @@ def main(argv=None) -> int:
         args.profile = True
 
     fields = SpgemmConfig.__dataclass_fields__
+    defaults = _config_dict(SpgemmConfig())
     base = _config_from(SpgemmConfig(), parse_overrides(args.set, fields))
 
     if args.emit:
@@ -175,14 +177,14 @@ def main(argv=None) -> int:
 
         if ranked:
             print(f'\n推荐配置：{_fmt(SpgemmConfig(**ranked[0]["config"]))}')
-            print('生成命令：python -m scratchv.backend.kernels.spgemm_tune '
-                  '--emit spgemm.s ' + ' '.join(
-                      f'--set {k}={v}' for k, v in ranked[0]['config'].items()
-                      if v != getattr(SpgemmConfig(), k)))
+            print('生成命令：' + emit_command(
+                'spgemm', ranked[0]['config'], defaults))
             if args.best:
                 with open(args.best, 'w', encoding='utf-8') as f:
                     json.dump(ranked[0]['config'], f, ensure_ascii=False, indent=2)
                 print(f'最优配置已写入 {os.path.abspath(args.best)}')
+        else:
+            print('\n没有配置在所有用例上都通过，无法推荐生成命令。')
         if args.json:
             with open(args.json, 'w', encoding='utf-8') as f:
                 json.dump({'shapes': bench.labels,
@@ -233,9 +235,11 @@ def main(argv=None) -> int:
             else:
                 with open(args.annotate, 'w', encoding='utf-8') as f:
                     f.write(annotated)
-                print(f'已写出带执行次数的 .s：'
+                print(f'已写出带执行次数和类型标注的 .s：'
                       f'{os.path.abspath(args.annotate)}')
 
+    print(f'\n生成命令（当前配置）：'
+          f'{emit_command("spgemm", _config_dict(base), defaults)}')
     return 1 if bad else 0
 
 

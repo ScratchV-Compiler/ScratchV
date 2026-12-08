@@ -36,6 +36,15 @@ def parse_grid(items: list[str], fields) -> dict:
     return out
 
 
+def emit_command(problem: str, config: dict, defaults: dict) -> str:
+    """按一组配置拼出生成 .s 的命令；只写和默认值不同的开关。"""
+    changed = [f'--set {key}={value}' for key, value in config.items()
+               if value != defaults[key]]
+    tail = (' ' + ' '.join(changed)) if changed else ''
+    return (f'python -m scratchv.backend.kernels.{problem}_tune '
+            f'--emit {problem}.s{tail}')
+
+
 def print_rows(labels: list[str], rows: dict) -> None:
     print('  用例                                  instr      d_miss  i_miss  cost')
     for label in labels:

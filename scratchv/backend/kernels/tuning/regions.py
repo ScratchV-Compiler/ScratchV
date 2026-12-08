@@ -14,7 +14,9 @@ conv2d 是 ``.Loh/.Lkh/.Lc`` 等，spgemm 是 ``.La/.Lb/.Lz`` 等）；这些本
 ``地址 <标签>:`` 的形式，所以不需要为剖析改动生成器。
 
 缓存未命中不是这里算的：插件按指令地址给出 ``d_miss`` / ``i_miss``，
-``profile`` 再把它和指令地址对齐后按段汇总。
+``profile`` 再把它和指令地址对齐后按段汇总。另外按指令类型（读、写、
+浮点、整数、分支）汇总静态条数和动态次数，并用往回跳的分支找出最内层
+循环，报循环体大小和控制开销。
 """
 
 from __future__ import annotations
@@ -56,6 +58,181 @@ _DEFAULT_PROBLEM = 'fwht'
 
 _LABEL_RE = re.compile(r'^([0-9a-f]+) <(.+)>:$')
 _INSN_RE = re.compile(r'^\s+([0-9a-f]+):\s+(.*)$')
+
+# 指令类型。读/写只算真正访问内存的 load/store；浮点只算浮点运算，
+# 浮点 load/store 归到读/写；剩下的整数、地址计算都算「整数」。
+_KINDS = ('读', '写', '浮点', '整数', '分支')
+_LOADS = {'lw', 'lh', 'lb', 'lbu', 'lhu', 'ld', 'lwu', 'flw', 'fld', 'flh'}
+_STORES = {'sw', 'sh', 'sb', 'sd', 'sq', 'fsw', 'fsd', 'fsh'}
+_FP_PREFIXES = (
+    'fadd', 'fsub', 'fmul', 'fdiv', 'fsqrt', 'fmadd', 'fmsub', 'fnmadd',
+    'fnmsub', 'fabs', 'fneg', 'fsgnj', 'fcvt', 'fmv', 'fmin', 'fmax',
+    'fclass', 'feq', 'flt', 'fle')
+
+
+def _opcode(text: str) -> str:
+    parts = text.split()
+    if not parts:
+        return ''
+    op = parts[0].lower()
+    return op[2:] if op.startswith('c.') else op
+
+
+def _kind(text: str) -> str:
+    op = _opcode(text)
+    if op in _LOADS:
+        return '读'
+    if op in _STORES:
+        return '写'
+    if op.startswith('b') or op in ('j', 'jal', 'jalr', 'jr', 'ret',
+                                    'call', 'tail'):
+        return '分支'
+    if op.startswith(_FP_PREFIXES):
+        return '浮点'
+    return '整数'
+
+
+def _scan(elf_path: str, dump: str | None = None
+          ) -> tuple[dict[int, str], list[tuple[int, str]], int | None]:
+    """返回 (地址→标签, [(地址, 汇编)], ``cnn_entry`` 地址)。"""
+    if dump is None:
+        dump = _objdump(elf_path)
+    labels: dict[int, str] = {}
+    entries: list[tuple[int, str]] = []
+    for line in dump.splitlines():
+        m = _LABEL_RE.match(line)
+        if m:
+            labels[int(m.group(1), 16)] = m.group(2)
+            continue
+        m = _INSN_RE.match(line)
+        if m:
+            entries.append((int(m.group(1), 16),
+                            m.group(2).replace('\t', ' ').strip()))
+    cnn = next((addr for addr, name in labels.items()
+                if name == 'cnn_entry'), None)
+    return labels, entries, cnn
+
+
+def _branch_target(text: str, by_name: dict[str, int]) -> int | None:
+    """从反汇编文本里取直接跳转的目标地址；间接跳转返回 None。"""
+    op = _opcode(text)
+    if not (op.startswith('b') or op in ('j', 'jal')):
+        return None
+    m = re.search(r'0x([0-9a-f]+)', text)
+    if m:
+        return int(m.group(1), 16)
+    # 有些 objdump 只打印标签名，不打印地址。
+    for token in reversed(re.findall(r'[A-Za-z_.$][\w.$]*', text)):
+        if token in by_name:
+            return by_name[token]
+    return None
+
+
+def _loops(entries: list[tuple[int, str]], labels: dict[int, str],
+           counts: dict[int, int], cnn: int | None) -> list[dict]:
+    """找出执行过的最内层循环。
+
+    做法：往回跳的直接分支就是一条循环回边；回边目标到分支之间是循环体。
+    外层循环体包含内层循环，直接比较会把内层指令重复算到外层，所以只保留
+    最内层（没有别的循环嵌在它里面）。
+    """
+    if not entries:
+        return []
+    index_of = {addr: i for i, (addr, _text) in enumerate(entries)}
+    by_name = {name: addr for addr, name in labels.items()}
+    back: dict[int, tuple[int, int]] = {}   # 循环头 → (起, 止)
+    for idx, (addr, text) in enumerate(entries):
+        if cnn is not None and addr < cnn:
+            continue
+        target = _branch_target(text, by_name)
+        if target is None or target >= addr:
+            continue
+        start = index_of.get(target)
+        if start is None:
+            continue
+        old = back.get(target)
+        if old is None or idx > old[1]:
+            back[target] = (start, idx)
+
+    loops = []
+    for header, (start, end) in back.items():
+        # 循环头每进一次执行一次；比回边次数稳（循环可能有多个回边，
+        # 也可能从循环头直接跳出）。
+        rounds = counts.get(header, 0)
+        if rounds < 2:
+            continue
+        body = entries[start:end + 1]
+        kinds = collections.Counter(_kind(text) for _addr, text in body)
+        dynamic = sum(counts.get(addr, 0) for addr, _text in body)
+        if dynamic <= 0:
+            continue
+        ctrl = kinds['整数'] + kinds['分支']
+        loops.append({
+            'label': labels.get(header, f'{header:#x}'),
+            'start': start,
+            'end': end,
+            'static': len(body),
+            'rounds': rounds,
+            'branch': kinds['分支'],
+            'integer': kinds['整数'],
+            'ctrl': ctrl,
+            'kinds': kinds,
+            'dynamic': dynamic,
+        })
+
+    for loop in loops:
+        loop['depth'] = sum(
+            1 for other in loops
+            if other is not loop
+            and loop['start'] <= other['start']
+            and other['end'] <= loop['end']
+            and (other['start'], other['end']) != (loop['start'], loop['end']))
+    inner = [loop for loop in loops if loop['depth'] == 0]
+    inner.sort(key=lambda loop: (-loop['dynamic'], loop['label']))
+    return inner
+
+
+def _kind_summary(entries: list[tuple[int, str]], counts: dict[int, int],
+                  cnn: int | None
+                  ) -> tuple[collections.Counter[str],
+                             collections.Counter[str]]:
+    """内核代码（``cnn_entry`` 之后）的静态类型条数和动态执行次数。"""
+    static: collections.Counter[str] = collections.Counter()
+    dynamic: collections.Counter[str] = collections.Counter()
+    for addr, text in entries:
+        if cnn is not None and addr < cnn:
+            continue
+        kind = _kind(text)
+        static[kind] += 1
+        dynamic[kind] += counts.get(addr, 0)
+    return static, dynamic
+
+
+def _kind_rows(static: collections.Counter[str],
+               dynamic: collections.Counter[str], indent: str) -> list[str]:
+    st = sum(static.values())
+    dt = sum(dynamic.values()) or 1
+    rows = [f'{indent}类型      静态条数   占比      动态次数    占比']
+    for kind in _KINDS:
+        s = static[kind]
+        d = dynamic[kind]
+        rows.append(f'{indent}{kind:<6}{s:>8}  {100 * s / max(st, 1):6.1f}%'
+                    f'{d:>12}  {100 * d / dt:6.1f}%')
+    rows.append(f'{indent}{"合计":<6}{st:>8}  {100.0:6.1f}%'
+                f'{sum(dynamic.values()):>12}  {100.0:6.1f}%')
+    return rows
+
+
+def _loop_rows(loops: list[dict], indent: str) -> list[str]:
+    rows = [f'{indent}循环                      循环体   进入次数   分支/轮'
+            f'  整数/轮  控制占比   动态指令']
+    for loop in loops:
+        ratio = 100 * loop['ctrl'] / max(loop['static'], 1)
+        rows.append(
+            f'{indent}{loop["label"]:<24}{loop["static"]:>7}'
+            f'{loop["rounds"]:>7}{loop["branch"]:>8}{loop["integer"]:>8}'
+            f'{ratio:>8.1f}%{loop["dynamic"]:>10}')
+    return rows
 
 
 def _rules(problem: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
@@ -107,13 +284,16 @@ def _objdump(elf_path: str) -> str:
     return ''
 
 
-def _disassemble(elf_path: str, problem: str = _DEFAULT_PROBLEM
+def _disassemble(elf_path: str, problem: str = _DEFAULT_PROBLEM,
+                 dump: str | None = None
                  ) -> tuple[dict[int, str], dict[int, str]]:
     """返回 (地址→段名, 地址→汇编文本)。"""
+    if dump is None:
+        dump = _objdump(elf_path)
     label_of: dict[int, str] = {}
     text_of: dict[int, str] = {}
     current = ''
-    for line in _objdump(elf_path).splitlines():
+    for line in dump.splitlines():
         m = _LABEL_RE.match(line)
         if m:
             name = m.group(2)
@@ -141,9 +321,12 @@ def profile(elf_path: str, counts: dict[int, int], top: int = 8,
     返回的 dict 包含：``total``、``d_miss``/``i_miss``（按地址合计）、
     ``regions``（``(段名, 指令数, d_miss, i_miss)``，按指令数降序）、
     ``top``（``(地址, 次数, 汇编, 段名, d_miss, i_miss)``）、``unknown``、
-    ``miss_unknown``、``distinct`` 和 ``lines``。
+    ``miss_unknown``、``distinct``、``lines``、``kinds``（内核代码按指令
+    类型的静态/动态计数）和 ``loops``（执行过的最内层循环）。
     """
-    label_of, text_of = _disassemble(elf_path, problem)
+    dump = _objdump(elf_path)
+    label_of, text_of = _disassemble(elf_path, problem, dump)
+    _labels, entries, cnn = _scan(elf_path, dump)
 
     by_region: collections.Counter[str] = collections.Counter()
     unknown = 0
@@ -208,24 +391,9 @@ def profile(elf_path: str, counts: dict[int, int], top: int = 8,
         'unknown': unknown,
         'distinct': len(counts),
         'lines': len({pc >> 6 for pc in counts}),
+        'kinds': _kind_summary(entries, counts, cnn),
+        'loops': _loops(entries, _labels, counts, cnn),
     }
-
-
-def _ordered_instructions(elf_path: str) -> tuple[list[tuple[int, str]], int | None]:
-    """按地址顺序列出 .text 里的指令，并给出 ``cnn_entry`` 的地址。"""
-    entries: list[tuple[int, str]] = []
-    cnn = None
-    for line in _objdump(elf_path).splitlines():
-        m = _LABEL_RE.match(line)
-        if m:
-            if m.group(2) == 'cnn_entry':
-                cnn = int(m.group(1), 16)
-            continue
-        m = _INSN_RE.match(line)
-        if m:
-            entries.append((int(m.group(1), 16),
-                            m.group(2).replace('\t', ' ').strip()))
-    return entries, cnn
 
 
 def annotate(source: str, counts: dict[int, int], elf_path: str,
@@ -238,7 +406,8 @@ def annotate(source: str, counts: dict[int, int], elf_path: str,
     指令；生成的 .s 里指令行也是同一顺序，两边一一对应后把统计写回源码。
     行数对不上（伪指令被展开等）就抛 ``ValueError`` —— 宁可不标，也不标错。
     """
-    entries, cnn = _ordered_instructions(elf_path)
+    dump = _objdump(elf_path)
+    labels, entries, cnn = _scan(elf_path, dump)
     if cnn is None:
         raise ValueError('反汇编里找不到 cnn_entry，无法标注')
     insns = [(addr, text) for addr, text in entries if addr >= cnn]
@@ -259,7 +428,7 @@ def annotate(source: str, counts: dict[int, int], elf_path: str,
 
     pc_stats = pc_stats or {}
     have_miss = bool(cache and cache.get('pc_stats_ok'))
-    for i, (addr, _text) in zip(lines, insns):
+    for i, (addr, text) in zip(lines, insns):
         tail = f'# x{counts.get(addr, 0)}'
         st = pc_stats.get(addr, {})
         dm = int(st.get('d_miss', 0))
@@ -268,6 +437,7 @@ def annotate(source: str, counts: dict[int, int], elf_path: str,
             tail += f' d_miss={dm}'
         if im:
             tail += f' i_miss={im}'
+        tail += f' [{_kind(text)}]'
         raw[i] = f'{raw[i].rstrip():<40}  {tail}'
 
     in_file = sum(counts.get(addr, 0) for addr, _ in insns)
@@ -278,7 +448,7 @@ def annotate(source: str, counts: dict[int, int], elf_path: str,
 
     # 按代码段汇总，百分比以「本文件」的总数为分母；入口那 22 条不在这份
     # 文件里，所以不参与分母，否则占比会凭空少一截。
-    label_of, _text_of = _disassemble(elf_path, problem)
+    label_of, _text_of = _disassemble(elf_path, problem, dump)
     by_region: collections.Counter[str] = collections.Counter()
     d_region: collections.Counter[str] = collections.Counter()
     i_region: collections.Counter[str] = collections.Counter()
@@ -323,6 +493,19 @@ def annotate(source: str, counts: dict[int, int], elf_path: str,
         else:
             for name, n in by_region.most_common():
                 head.append(f'#   {name:<14}{n:>7}  {100 * n / in_file:5.1f}%')
+        head.append('#')
+
+    kind_static, kind_dynamic = _kind_summary(entries, counts, cnn)
+    if in_file and any(kind_static.values()):
+        head.append('# 按指令类型（本文件，静态 / 动态）：')
+        head += _kind_rows(kind_static, kind_dynamic, '#   ')
+        head.append('#')
+
+    loops = _loops(entries, labels, counts, cnn)
+    if loops:
+        head.append('# 最内层循环（控制 = 整数 + 分支，'
+                    '按静态循环体算，是上限）：')
+        head += _loop_rows(loops, '#   ')
         head.append('#')
     return '\n'.join(head + raw) + '\n'
 
@@ -404,6 +587,16 @@ def format_report(label: str, prof: dict,
     else:
         for name, n, _d, _i in prof['regions']:
             lines.append(f'    {name:<12} {n:>9}  {100 * n / denom:5.1f}%')
+
+    kinds = prof.get('kinds')
+    if kinds and any(kinds[0].values()):
+        lines.append('  按指令类型（内核代码，静态 / 动态）：')
+        lines += _kind_rows(kinds[0], kinds[1], '    ')
+
+    if prof.get('loops'):
+        lines.append('  最内层循环（控制 = 整数 + 分支，'
+                     '按静态循环体算，是上限）：')
+        lines += _loop_rows(prof['loops'], '    ')
 
     if prof['top']:
         lines.append(f'  最热的 {len(prof["top"])} 条指令：')
