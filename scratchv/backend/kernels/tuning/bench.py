@@ -104,7 +104,7 @@ class Bench:
             out[case.label] = regions.profile(
                 elf, counts, top=top,
                 pc_stats=(cache or {}).get('pc_stats'),
-                cache=cache)
+                cache=cache, problem=case.kernel)
         return out
 
     def annotate_text(self, text: str, label: str) -> tuple[str | None, str]:
@@ -123,7 +123,7 @@ class Bench:
             return regions.annotate(
                 text, counts, elf, note=label,
                 pc_stats=(cache or {}).get('pc_stats'),
-                cache=cache), ''
+                cache=cache, problem=case.kernel), ''
         except ValueError as exc:
             return None, str(exc)
 

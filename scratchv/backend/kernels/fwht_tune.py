@@ -100,7 +100,8 @@ def main(argv=None) -> int:
                     help='剖析时列出最热的 N 条指令（带未命中），默认 8')
     ap.add_argument('--annotate', metavar='FILE',
                     help='把每条指令的执行次数和缓存未命中标回 .s 行尾并'
-                         '写到 FILE（自动开启 --profile，一次只能给一个尺寸）')
+                         '写到 FILE（自动开启 --profile，只能给一个尺寸；'
+                         '给多个时剖析照常但不写文件）')
     ap.add_argument('--seed', type=int, default=1,
                     help='输入与随机形状的种子，默认 1')
     args = ap.parse_args(argv)

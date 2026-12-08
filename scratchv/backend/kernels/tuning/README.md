@@ -86,33 +86,51 @@ python3 -m scratchv.backend.kernels.spgemm_tune --measure \
 
 ## 逐段剖析（可选）
 
-调完参数后想知道「剩下的指令和缓存未命中花在哪」，加 `--profile`
-（目前只有 `fwht_tune` 接了）。它用 qemu 单步统计每条指令的执行次数，
-再用缓存插件按指令地址归集 `d_miss` / `i_miss`，最后按代码段汇总指令数、
-未命中、`cost` 和各自占比：
+调完参数后想知道「剩下的指令和缓存未命中花在哪」，加 `--profile`。
+三道题都支持。它用 qemu 单步统计每条指令的执行次数，再用缓存插件按指令
+地址归集 `d_miss` / `i_miss`，最后按代码段汇总指令数、未命中、`cost`
+和各自占比：
 
 ```bash
 python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
     --sizes 256,1024 --top 8
+python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+    --shapes 1,8,8,4,8,3 --top 8
+python3 -m scratchv.backend.kernels.spgemm_tune --measure --profile \
+    --shapes 8,8,8,32,32 --top 8
 ```
+
+代码段按各题自己的循环标签划分：fwht 是「第一段块循环 / 主循环 /
+小尺寸兜底」；conv2d 是「输出位置循环 / 卷积核循环 / 输入通道循环 /
+写回输出 / 块收尾 / 批次/通道循环」；spgemm 是「B 行索引 / 输出清零 /
+A 元素循环 / B 行乘累加 / 收尾」。
 
 报告里有两份指令列表：「最热」按执行次数排，「最费」按每条指令自己的
 `cost`（次数 + 15×未命中）排。未命中记在第一个碰到该 64B 缓存行的指令上，
 同一行后面的访问算命中。
 
 `--profile` 要跑两次（单步 + 插件），比正常测量慢，建议只开一两个代表
-尺寸。输出里有三项自检：指令数、按地址拆开的未命中合计、`cost` 合计，
+用例（尺寸或形状）。输出里有三项自检：指令数、按地址拆开的未命中合计、`cost` 合计，
 都要与正常测量对得上；对不上说明统计口径变了，拆分结果不可直接采信。
 缓存模型与计分一致，不是另算一套。改过插件源码后脚本会自动重建
 `cache.so`（源码比 `.so` 新时触发）。
 
 想把次数直接标回汇编，用 `--annotate`（会自动开启 `--profile`，一次
-只能给一个尺寸）：
+只能给一个用例：fwht 一个尺寸，conv2d/spgemm 一个形状）：
 
 ```bash
 python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
     --annotate ~/fwht_profiled_n1024.s
+python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+    --annotate ~/conv2d_profiled.s
+python3 -m scratchv.backend.kernels.spgemm_tune --shapes 8,8,8,32,32 \
+    --annotate ~/spgemm_profiled.s
 ```
+
+`--annotate` 一次只接受一个用例：fwht 是一个 N，conv2d/spgemm 是一组形状。
+如果把多个用例一起给它（`--sizes 256,1024`、重复写 `--shapes`、或用分号
+隔开多组），剖析报告仍会逐个打印，但不会写出标注文件，命令会报错退出。
+要标多个用例，就分几次跑，每次换一个输出文件名。
 
 写出的文件就是原来的生成结果，每条指令行尾多了 `# xN`；没执行到的行是
 `# x0`，有缓存未命中的行再标 `d_miss=` / `i_miss=`。文件头会列出本文件的

@@ -8,12 +8,13 @@
 - 每个代码段（第一段块循环、主循环、入口…）各执行了多少条指令；
 - 热点是哪些具体指令，各执行了多少次。
 
-生成的汇编里，每个循环开头都有 ``.Lfwht_*`` 标签；这些本地标签会保留在
-ELF 的符号表里，``llvm-objdump`` 会把它们打印成 ``地址 <标签>:`` 的形式，
-所以不需要为剖析改动生成器。
+生成的汇编里，每个循环开头都有 ``.L`` 标签（fwht 是 ``.Lfwht_*``，
+conv2d 是 ``.Loh/.Lkh/.Lc`` 等，spgemm 是 ``.La/.Lb/.Lz`` 等）；这些本地
+标签会保留在 ELF 的符号表里，``llvm-objdump`` 会把它们打印成
+``地址 <标签>:`` 的形式，所以不需要为剖析改动生成器。
 
-局限：这里只统计「执行了多少次」，不涉及缓存未命中；未命中要按代码块/
-地址区间另做统计。
+缓存未命中不是这里算的：插件按指令地址给出 ``d_miss`` / ``i_miss``，
+``profile`` 再把它和指令地址对齐后按段汇总。
 """
 
 from __future__ import annotations
@@ -26,20 +27,44 @@ from .problems import MISS_PENALTY
 
 _UNNAMED = '(未命名)'
 
-# 段名归到用户能看懂的区域。前缀规则按顺序匹配，`.Lfwht_smallret*`
-# 必须先于 `.Lfwht_small*`，否则会被小尺寸兜底抢走。
-_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ('第一段块循环', ('.Lfwht_blk', '.Lfwht_smallret')),
-    ('主循环', ('.Lfwht_stages', '.Lfwht_group', '.Lfwht_inner')),
-    ('小尺寸兜底', ('.Lfwht_small', '.Lfwht_copy1')),
-)
+# 段名归到用户能看懂的区域，按题目分开。前缀规则按顺序匹配，越具体的越靠前
+# （例如 `.Lfwht_smallret*` 必须先于 `.Lfwht_small*`）。
+_RULES_BY_PROBLEM: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    'fwht': (
+        ('第一段块循环', ('.Lfwht_blk', '.Lfwht_smallret')),
+        ('主循环', ('.Lfwht_stages', '.Lfwht_group', '.Lfwht_inner')),
+        ('小尺寸兜底', ('.Lfwht_small', '.Lfwht_copy1')),
+    ),
+    'conv2d': (
+        ('输出位置循环', ('.Loh', '.Low')),
+        ('卷积核循环', ('.Lkh', '.Lkw')),
+        ('输入通道循环', ('.Lc',)),
+        ('写回输出', ('.Lstore',)),
+        ('块收尾', ('.Ldone',)),
+        ('批次/通道循环', ('.Lb', '.Locv', '.Loctail')),
+    ),
+    'spgemm': (
+        ('B 行索引', ('.Lkptr', '.Lkskip', '.Lrz', '.Lcnt', '.Lpre')),
+        ('输出清零', ('.Lz',)),
+        ('A 元素循环', ('.La', '.Lrowok')),
+        ('B 行乘累加', ('.Lb', '.Lone', '.Ltwo', '.Lnexta')),
+        ('收尾', ('.LdoneA',)),
+    ),
+}
+
+_DEFAULT_PROBLEM = 'fwht'
 
 _LABEL_RE = re.compile(r'^([0-9a-f]+) <(.+)>:$')
 _INSN_RE = re.compile(r'^\s+([0-9a-f]+):\s+(.*)$')
 
 
-def _region_name(label: str) -> str:
-    for name, prefixes in _RULES:
+def _rules(problem: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    return _RULES_BY_PROBLEM.get(problem,
+                                 _RULES_BY_PROBLEM[_DEFAULT_PROBLEM])
+
+
+def _region_name(label: str, problem: str = _DEFAULT_PROBLEM) -> str:
+    for name, prefixes in _rules(problem):
         if any(label.startswith(p) for p in prefixes):
             return name
     if label == 'cnn_entry':
@@ -47,6 +72,19 @@ def _region_name(label: str) -> str:
     if label == '_start' or label.startswith('__'):
         return '测试程序'
     return label or _UNNAMED
+
+
+def _is_region_label(name: str, problem: str) -> bool:
+    """这个标签是否该切换代码段归属。
+
+    ``cnn_entry`` 这类全局符号要切；``.Lpcrel_hi`` 是链接器插进来的，
+    不切；``.L`` 局部标签里只认本题目规则列出的前缀。
+    """
+    if not name.startswith('.'):
+        return True
+    return any(name.startswith(p)
+               for _region, prefixes in _rules(problem)
+               for p in prefixes)
 
 
 def _objdump(elf_path: str) -> str:
@@ -69,7 +107,8 @@ def _objdump(elf_path: str) -> str:
     return ''
 
 
-def _disassemble(elf_path: str) -> tuple[dict[int, str], dict[int, str]]:
+def _disassemble(elf_path: str, problem: str = _DEFAULT_PROBLEM
+                 ) -> tuple[dict[int, str], dict[int, str]]:
     """返回 (地址→段名, 地址→汇编文本)。"""
     label_of: dict[int, str] = {}
     text_of: dict[int, str] = {}
@@ -79,7 +118,7 @@ def _disassemble(elf_path: str) -> tuple[dict[int, str], dict[int, str]]:
         if m:
             name = m.group(2)
             # 只让有意义的段名切换归属；.Lpcrel_hi 之类仍算在入口段里。
-            if name.startswith('.Lfwht_') or not name.startswith('.'):
+            if _is_region_label(name, problem):
                 current = name
             continue
         m = _INSN_RE.match(line)
@@ -92,7 +131,8 @@ def _disassemble(elf_path: str) -> tuple[dict[int, str], dict[int, str]]:
 
 def profile(elf_path: str, counts: dict[int, int], top: int = 8,
             pc_stats: dict[int, dict] | None = None,
-            cache: dict | None = None) -> dict:
+            cache: dict | None = None,
+            problem: str = _DEFAULT_PROBLEM) -> dict:
     """把 ``{地址: 次数}`` 汇总成按段/按指令的报告。
 
     ``pc_stats`` 是插件给出的 ``{地址: {d_miss, i_miss}}``；``cache`` 是
@@ -103,7 +143,7 @@ def profile(elf_path: str, counts: dict[int, int], top: int = 8,
     ``top``（``(地址, 次数, 汇编, 段名, d_miss, i_miss)``）、``unknown``、
     ``miss_unknown``、``distinct`` 和 ``lines``。
     """
-    label_of, text_of = _disassemble(elf_path)
+    label_of, text_of = _disassemble(elf_path, problem)
 
     by_region: collections.Counter[str] = collections.Counter()
     unknown = 0
@@ -112,7 +152,7 @@ def profile(elf_path: str, counts: dict[int, int], top: int = 8,
         if label is None:
             unknown += n
         else:
-            by_region[_region_name(label)] += n
+            by_region[_region_name(label, problem)] += n
 
     pc_stats = pc_stats or {}
     have_miss = bool(cache and cache.get('pc_stats_ok'))
@@ -128,7 +168,7 @@ def profile(elf_path: str, counts: dict[int, int], top: int = 8,
         if label is None:
             miss_unknown += d + i
         else:
-            name = _region_name(label)
+            name = _region_name(label, problem)
             d_region[name] += d
             i_region[name] += i
 
@@ -141,7 +181,7 @@ def profile(elf_path: str, counts: dict[int, int], top: int = 8,
     def _row(pc: int, n: int) -> tuple:
         st = pc_stats.get(pc, {})
         return (pc, n, text_of.get(pc, '?'),
-                _region_name(label_of.get(pc, '')),
+                _region_name(label_of.get(pc, ''), problem),
                 int(st.get('d_miss', 0)), int(st.get('i_miss', 0)))
 
     top_rows = [_row(pc, n)
@@ -190,7 +230,8 @@ def _ordered_instructions(elf_path: str) -> tuple[list[tuple[int, str]], int | N
 
 def annotate(source: str, counts: dict[int, int], elf_path: str,
              note: str = '', pc_stats: dict[int, dict] | None = None,
-             cache: dict | None = None) -> str:
+             cache: dict | None = None,
+             problem: str = _DEFAULT_PROBLEM) -> str:
     """把执行次数和缓存未命中注回 .s 源码的行尾。
 
     做法：链接后的 ELF 里，``cnn_entry`` 之后就是选手代码，按地址顺序列出
@@ -237,13 +278,13 @@ def annotate(source: str, counts: dict[int, int], elf_path: str,
 
     # 按代码段汇总，百分比以「本文件」的总数为分母；入口那 22 条不在这份
     # 文件里，所以不参与分母，否则占比会凭空少一截。
-    label_of, _text_of = _disassemble(elf_path)
+    label_of, _text_of = _disassemble(elf_path, problem)
     by_region: collections.Counter[str] = collections.Counter()
     d_region: collections.Counter[str] = collections.Counter()
     i_region: collections.Counter[str] = collections.Counter()
     in_d = in_i = 0
     for addr, _text in insns:
-        name = _region_name(label_of.get(addr, ''))
+        name = _region_name(label_of.get(addr, ''), problem)
         by_region[name] += counts.get(addr, 0)
         st = pc_stats.get(addr, {})
         dm = int(st.get('d_miss', 0))

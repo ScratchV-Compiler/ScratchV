@@ -388,6 +388,47 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
 每个 i_miss 值 15 条指令。conv2d 的 i_miss 很小，这个风险比 fwht 低，
 但不是零。
 
+### 5.1 看每一段代码花了多少（可选）
+
+参数和形状定下来后，想知道剩下的指令和未命中落在哪个循环，加 `--profile`：
+
+```bash
+python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+    --shapes 1,8,8,4,8,3 --top 8
+```
+
+它按生成的循环标签把程序拆开，报每段的指令数、d_miss、i_miss 和折算后的
+cost。上面这个形状的实测结果（节选）：
+
+```
+  按代码段：
+    代码段             指令数   占比    d_miss  i_miss      cost   占比
+    输入通道循环          63888  78.0%       34       4     64458  77.6%
+    卷积核循环           14476  17.7%        0       4     14536  17.5%
+    输出位置循环           2130   2.6%        0       1      2145   2.6%
+    写回输出             1280   1.6%       33       0      1775   2.1%
+```
+
+conv2d 的乘加都在最内层 c 循环，所以「输入通道循环」通常占大头；
+「写回输出」指令不多，但每个输出缓存行只碰一次，d_miss 的占比会比指令
+占比高。未命中记在第一个碰到该 64B 缓存行的指令上。
+
+`--profile` 要跑两次（单步一次数指令，插件一次统计未命中），比正常测量
+慢，只挑一两个代表形状开。自检、「最热/最费指令」列表和缓存模型的说明，
+见 `tuning/README.md` 的「逐段剖析」一节。
+
+想直接看汇编里哪一行热，用 `--annotate`（自动开启 `--profile`，一次只能
+给一个形状）：
+
+```bash
+python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+    --annotate ~/conv2d_profiled.s
+```
+
+`--annotate` 一次只接受一个形状。如果重复写 `--shapes`、或用分号隔开多组
+形状，剖析报告仍会逐个打印，但不会写出标注文件，命令会报错退出。要标
+多个形状，就分几次跑，每次换一个输出文件名。
+
 ---
 
 ## 6. 看懂生成的汇编（够用就行）
@@ -551,6 +592,14 @@ python3 -m scratchv.backend.kernels.conv2d_tune \
 python3 -m scratchv.backend.kernels.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=2,4 --sweep c_unroll=2,4 --json /tmp/sweep.json
+
+# 看每段代码花了多少（只挑一个代表形状，比正常测量慢）
+python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+    --shapes 1,8,8,4,8,3 --top 8
+
+# 把执行次数和未命中标回 .s
+python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+    --annotate ~/conv2d_profiled.s
 ```
 
 参数含义再抄一遍：
