@@ -15,8 +15,11 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ai-review-${{ github.repository }}-${{ github.event.pull_request.number || inputs.pr_number }}
-  cancel-in-progress: true
+  # ECNU ecnu-plus allows 5 concurrent requests per token. Serialize every
+  # review run in this repository so this workflow never issues more than one
+  # model request at a time (the review matrix is also max-parallel: 1).
+  group: ai-review-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   prepare:
@@ -86,7 +89,7 @@ jobs:
           path: review-plan
       - name: Review batch
         env:
-          SENSENOVA_API_KEY: ${{ secrets.SENSENOVA_API_KEY }}
+          ECNU_API_KEY: ${{ secrets.ECNU_API_KEY || secrets.SENSENOVA_API_KEY }}
           REVIEW_BATCH: ${{ matrix.batch }}
         run: |
           python3 scripts/ai_code_review.py review \
