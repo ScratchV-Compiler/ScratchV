@@ -20,7 +20,8 @@
 
 - `clang`，要支持 `--target=riscv32-linux-gnu`；
 - `qemu-riscv32`；
-- `gcc`（只在构建缓存插件时需要）。
+- `gcc`（只在构建缓存插件时需要）；
+- `llvm-objdump`（只有逐段剖析 `--profile` 需要，装 clang 时一般自带）。
 
 第一次测量前会自动调 `plugin/build.sh` 构建 `plugin/cache.so`。
 本目录带了一份最小的 `plugin/qemu-plugin.h`，不需要联网。若换用的
@@ -83,6 +84,42 @@ python3 -m scratchv.backend.kernels.spgemm_tune --measure \
 相对损失的算法：每个用例取本次扫描的最小 cost 当假想榜首，
 各配置的 cost 除以它再求和；越小越接近“总分最高”。
 
+## 逐段剖析（可选）
+
+调完参数后想知道「剩下的指令和缓存未命中花在哪」，加 `--profile`
+（目前只有 `fwht_tune` 接了）。它用 qemu 单步统计每条指令的执行次数，
+再用缓存插件按指令地址归集 `d_miss` / `i_miss`，最后按代码段汇总指令数、
+未命中、`cost` 和各自占比：
+
+```bash
+python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
+    --sizes 256,1024 --top 8
+```
+
+报告里有两份指令列表：「最热」按执行次数排，「最费」按每条指令自己的
+`cost`（次数 + 15×未命中）排。未命中记在第一个碰到该 64B 缓存行的指令上，
+同一行后面的访问算命中。
+
+`--profile` 要跑两次（单步 + 插件），比正常测量慢，建议只开一两个代表
+尺寸。输出里有三项自检：指令数、按地址拆开的未命中合计、`cost` 合计，
+都要与正常测量对得上；对不上说明统计口径变了，拆分结果不可直接采信。
+缓存模型与计分一致，不是另算一套。改过插件源码后脚本会自动重建
+`cache.so`（源码比 `.so` 新时触发）。
+
+想把次数直接标回汇编，用 `--annotate`（会自动开启 `--profile`，一次
+只能给一个尺寸）：
+
+```bash
+python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
+    --annotate ~/fwht_profiled_n1024.s
+```
+
+写出的文件就是原来的生成结果，每条指令行尾多了 `# xN`；没执行到的行是
+`# x0`，有缓存未命中的行再标 `d_miss=` / `i_miss=`。文件头会列出本文件的
+未命中总数和各代码段的指令数、未命中、`cost` 与百分比（分母是这份 .s 内的
+数据，不含测试程序入口）。源码指令行数与反汇编指令数对不上时（例如伪指令
+被展开），`regions.annotate` 会抛 `ValueError`，`--annotate` 报错且不写文件。
+
 ## ABI 与内存布局
 
 选手代码只定义一个全局符号 `cnn_entry`：
@@ -123,7 +160,8 @@ guard(256) | workspace | guard(256) | output | guard(256)
 | `problems.py` | 三道题的形状、布局、输入生成、参考实现 |
 | `cases.py` | 形状解析与区间随机 |
 | `bench.py` | 一组用例的完整测量流程 |
-| `runner.py` | wrapper、编译、运行、插件统计、dump 解析 |
+| `runner.py` | wrapper、编译、运行、插件统计、dump 解析、逐条执行计数、逐条未命中 |
+| `regions.py` | 按代码段/指令汇总执行次数与未命中（逐段剖析） |
 | `sweep.py` | `--set` / `--sweep` 解析与排名 |
 | `plugin/` | QEMU 缓存插件源码与构建脚本 |
 

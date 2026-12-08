@@ -21,7 +21,7 @@ import os
 import random
 import tempfile
 
-from . import runner
+from . import regions, runner
 from .cases import dedupe
 from .problems import MISS_PENALTY, check_output
 
@@ -80,16 +80,82 @@ class Bench:
         return [ipath, epath]
 
     def measure_text(self, text: str) -> dict:
-        paths = {}
-        for case in self.cases:
-            path = os.path.join(self.work, f'player_{case.slug}.s')
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(text)
-            paths[case.label] = path
-        return self._measure(paths)
+        return self._measure({case.label: self._write_player(case, text)
+                              for case in self.cases})
 
     def measure_file(self, path: str) -> dict:
         return self._measure({case.label: path for case in self.cases})
+
+    def profile_text(self, text: str, top: int = 8) -> dict:
+        """按代码段统计动态指令数与 L1 未命中。
+
+        指令数来自 qemu 单步日志；未命中来自缓存插件按指令地址的明细。
+        返回 ``{label: regions.profile(...)}``；编译或 qemu 单步失败时
+        对应项是 ``{'error': 说明}``。要跑两次（单步 + 插件），只建议对
+        一两个代表尺寸使用。
+        """
+        out = {}
+        for case in self.cases:
+            elf, counts, err = self._counts_for(case, text)
+            if err:
+                out[case.label] = {'error': err}
+                continue
+            cache = runner.profile_elf(elf, cwd=self.work)
+            out[case.label] = regions.profile(
+                elf, counts, top=top,
+                pc_stats=(cache or {}).get('pc_stats'),
+                cache=cache)
+        return out
+
+    def annotate_text(self, text: str, label: str) -> tuple[str | None, str]:
+        """把每条指令的执行次数标回 .s 源码行尾。
+
+        返回 ``(标注后的文本, 错误说明)``；失败时文本为 None。
+        """
+        case = next((c for c in self.cases if c.label == label), None)
+        if case is None:
+            return None, f'没有用例 {label}'
+        elf, counts, err = self._counts_for(case, text)
+        if err:
+            return None, err
+        cache = runner.profile_elf(elf, cwd=self.work)
+        try:
+            return regions.annotate(
+                text, counts, elf, note=label,
+                pc_stats=(cache or {}).get('pc_stats'),
+                cache=cache), ''
+        except ValueError as exc:
+            return None, str(exc)
+
+    def _counts_for(self, case, text: str):
+        """编译并单步执行，返回 ``(elf, {地址: 次数}, 错误说明)``。"""
+        path = self._write_player(case, text)
+        elf, err = self._compile(case, path)
+        if elf is None:
+            return None, None, f'编译失败：{err}'
+        trace = os.path.join(self.work, f'trace_{case.slug}.log')
+        counts = runner.exec_counts(elf, trace_path=trace, cwd=self.work)
+        try:
+            os.remove(trace)
+        except OSError:
+            pass
+        if counts is None:
+            return None, None, '单步统计失败（需要可用的 qemu-riscv32）'
+        return elf, counts, ''
+
+    def _write_player(self, case, text: str) -> str:
+        path = os.path.join(self.work, f'player_{case.slug}.s')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+        return path
+
+    def _compile(self, case, player_path: str) -> tuple[str | None, str]:
+        """编译一个用例，返回 ``(elf 路径, 错误说明)``；失败时路径为 None。"""
+        elf = os.path.join(self.work, f'execute_{case.slug}.elf')
+        ok, err = runner.compile_elf(self._data[case.label]['wrapper'],
+                                     player_path, elf, march=case.march,
+                                     cwd=self.work)
+        return (elf, '') if ok else (None, err)
 
     def _measure(self, player_paths: dict[str, str]) -> dict:
         rows = {}
@@ -97,16 +163,12 @@ class Bench:
             label = case.label
             data = self._data[label]
             rows[label] = self._measure_one(
-                case, data['wrapper'], player_paths[label],
-                data['expected'])
+                case, player_paths[label], data['expected'])
         return rows
 
-    def _measure_one(self, case, wrapper: str, player: str,
-                     expected: list) -> dict:
-        elf = os.path.join(self.work, f'execute_{case.slug}.elf')
-        ok, err = runner.compile_elf(wrapper, player, elf, march=case.march,
-                                     cwd=self.work)
-        if not ok:
+    def _measure_one(self, case, player: str, expected: list) -> dict:
+        elf, err = self._compile(case, player)
+        if elf is None:
             return {'ok': False, 'error': f'编译失败：{err}'}
 
         rc, out, serr = runner.run_elf(elf, cwd=self.work)

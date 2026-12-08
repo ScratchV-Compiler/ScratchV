@@ -37,7 +37,13 @@ COUNT_TIMEOUT = 300
 
 
 def plugin_available() -> bool:
-    return PLUGIN_SO.exists()
+    if not PLUGIN_SO.exists():
+        return False
+    # 源码比 cache.so 新说明改过插件却没重建，按「不可用」处理，
+    # 让 build_plugin 重新构建，免得拿着旧插件跑出缺字段的结果。
+    src = PLUGIN_DIR / 'qemu_cache_plugin.c'
+    return not (src.exists() and
+                src.stat().st_mtime_ns > PLUGIN_SO.stat().st_mtime_ns)
 
 
 def build_plugin(timeout: int = 120) -> tuple[bool, str]:
@@ -189,6 +195,17 @@ def profile_elf(elf_path: str, timeout: int = COUNT_TIMEOUT,
                   rb'd_hitrate=([\d.]+) i_access=(\d+) i_miss=(\d+)', blob)
     if not m:
         return None
+
+    # 新版插件会在汇总行之后按指令地址输出未命中明细；QEMU_PC_STATS 这行
+    # 用来区分「新版插件但一次未命中都没有」和「旧插件没这个功能」。
+    pc_stats: dict[int, dict] = {}
+    marker = re.search(rb'QEMU_PC_STATS n=(\d+)', blob)
+    for pm in re.finditer(
+            rb'QEMU_PC pc=([0-9a-f]+) d_miss=(\d+) i_miss=(\d+)', blob):
+        pc_stats[int(pm.group(1), 16)] = {
+            'd_miss': int(pm.group(2)),
+            'i_miss': int(pm.group(3)),
+        }
     return {
         'instructions': int(m.group(1)),
         'd_access': int(m.group(2)),
@@ -196,6 +213,8 @@ def profile_elf(elf_path: str, timeout: int = COUNT_TIMEOUT,
         'd_hitrate': float(m.group(4)),
         'i_access': int(m.group(5)),
         'i_miss': int(m.group(6)),
+        'pc_stats_ok': marker is not None,
+        'pc_stats': pc_stats,
     }
 
 
@@ -221,6 +240,50 @@ def count_instructions(elf_path: str, trace_path: str | None = None,
             if line.startswith(b'Trace'):
                 count += 1
     return count
+
+
+_PC_RE = re.compile(rb'\[[0-9a-f]+/([0-9a-f]+)/')
+
+
+def exec_counts(elf_path: str, trace_path: str | None = None,
+                timeout: int = COUNT_TIMEOUT,
+                cwd: str | None = None) -> dict[int, int] | None:
+    """单步执行一次，返回 ``{指令地址: 执行次数}``。
+
+    用``qemu-riscv32 -singlestep -d exec``写逐条执行的日志：每条指令一行，
+    方括号里第二段是它的运行时地址。按地址数一遍，就得到每条指令执行了
+    多少次；总数应当等于 ``instructions``，可以用来交叉校验。
+
+    返回 None 表示 qemu 不可用或超时。日志体积与指令数同阶，调用方
+    传入路径时负责清理；未传路径时本函数自己建临时文件并在读完后删除。
+    """
+    own_trace = trace_path is None
+    if own_trace:
+        trace_path = os.path.join(
+            cwd or tempfile.mkdtemp(prefix='tuning_trace_'), 'trace.log')
+    try:
+        subprocess.run(
+            ['qemu-riscv32', '-singlestep', '-d', 'exec', '-D',
+             os.path.abspath(trace_path), os.path.abspath(elf_path)],
+            cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    if not os.path.exists(trace_path):
+        return None
+    counts: dict[int, int] = {}
+    with open(trace_path, 'rb') as f:
+        for line in f:
+            m = _PC_RE.search(line)
+            if m:
+                pc = int(m.group(1), 16)
+                counts[pc] = counts.get(pc, 0) + 1
+    if own_trace:
+        try:
+            os.remove(trace_path)
+        except OSError:
+            pass
+    return counts
 
 
 def parse_dump(data: bytes, case) -> tuple[list | None, bool, str]:

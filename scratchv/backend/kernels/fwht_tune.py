@@ -34,7 +34,7 @@ from dataclasses import replace
 
 from scratchv.backend.kernels.bodies.fwht import FwhtConfig
 from scratchv.backend.kernels.pipeline import build_program
-from scratchv.backend.kernels.tuning import Bench, FwhtCase
+from scratchv.backend.kernels.tuning import Bench, FwhtCase, regions
 from scratchv.backend.kernels.tuning.cases import fwht_random_cases
 from scratchv.backend.kernels.tuning.sweep import (parse_grid,
                                                    parse_overrides,
@@ -93,9 +93,19 @@ def main(argv=None) -> int:
                     help='把扫描最优的配置存成 JSON')
     ap.add_argument('--detail', action='store_true',
                     help='扫描时额外打印每个配置的逐点明细')
+    ap.add_argument('--profile', action='store_true',
+                    help='按代码段统计动态指令数与 L1 未命中（需要 qemu '
+                         '单步、缓存插件和 llvm-objdump，比正常测量慢）')
+    ap.add_argument('--top', type=int, default=8, metavar='N',
+                    help='剖析时列出最热的 N 条指令（带未命中），默认 8')
+    ap.add_argument('--annotate', metavar='FILE',
+                    help='把每条指令的执行次数和缓存未命中标回 .s 行尾并'
+                         '写到 FILE（自动开启 --profile，一次只能给一个尺寸）')
     ap.add_argument('--seed', type=int, default=1,
                     help='输入与随机形状的种子，默认 1')
     args = ap.parse_args(argv)
+    if args.annotate:
+        args.profile = True
 
     fields = FwhtConfig.__dataclass_fields__
     base = _config_from(FwhtConfig(), parse_overrides(args.set, fields))
@@ -106,14 +116,14 @@ def main(argv=None) -> int:
             f.write(text)
         print(f'已写出 {os.path.abspath(args.emit)}（{_fmt(base)}）')
 
-    if not args.measure and not args.sweep:
+    if not args.measure and not args.sweep and not args.profile:
         if not args.emit:
-            ap.error('至少给一个 --emit / --measure / --sweep')
+            ap.error('至少给一个 --emit / --measure / --sweep / --profile')
         return 0
 
     cases = _build_cases(args, ap)
     if not cases:
-        ap.error('测量需要 --sizes 或 --size-range')
+        ap.error('测量/剖析需要 --sizes 或 --size-range')
     bench = Bench(cases, seed=args.seed)
     print('用例：' + ', '.join(bench.labels))
 
@@ -170,18 +180,52 @@ def main(argv=None) -> int:
                                        for r in records]},
                           f, ensure_ascii=False, indent=2)
             print(f'逐点结果已写入 {os.path.abspath(args.json)}')
+        if args.profile:
+            print('\n扫描模式不做逐段剖析（--profile 只用于单组参数）')
         return 0
 
-    print(f'测量：{_fmt(base)}')
-    rows = bench.measure_text(build_program('fwht', config=_config_dict(base)))
-    print_rows(bench.labels, rows)
-    bad = [label for label in bench.labels if not rows[label]['ok']]
-    if not bad:
-        print(f'合计 cost = {sum(rows[label]["cost"] for label in bench.labels)}')
-    if args.json:
-        with open(args.json, 'w', encoding='utf-8') as f:
-            json.dump({'config': _config_dict(base), 'rows': rows},
-                      f, ensure_ascii=False, indent=2)
+    text = build_program('fwht', config=_config_dict(base))
+    rows = {}
+    bad = []
+    if args.measure:
+        print(f'测量：{_fmt(base)}')
+        rows = bench.measure_text(text)
+        print_rows(bench.labels, rows)
+        bad = [label for label in bench.labels if not rows[label]['ok']]
+        if not bad:
+            print(f'合计 cost = '
+                  f'{sum(rows[label]["cost"] for label in bench.labels)}')
+        if args.json:
+            with open(args.json, 'w', encoding='utf-8') as f:
+                json.dump({'config': _config_dict(base), 'rows': rows},
+                          f, ensure_ascii=False, indent=2)
+
+    if args.profile:
+        profiles = bench.profile_text(text, top=max(1, args.top))
+        print(f'\n逐段剖析（{_fmt(base)}）：')
+        for label in bench.labels:
+            prof = profiles[label]
+            print('\n'.join(regions.format_report(
+                label, prof, rows.get(label))))
+            print()
+            if 'error' in prof and label not in bad:
+                bad.append(label)
+
+        if args.annotate:
+            if len(bench.labels) != 1:
+                ap.error('--annotate 一次只能配一个尺寸，请用 --sizes 给一个 N')
+            label = bench.labels[0]
+            annotated, err = bench.annotate_text(text, label)
+            if annotated is None:
+                print(f'标注失败：{err}')
+                if label not in bad:
+                    bad.append(label)
+            else:
+                with open(args.annotate, 'w', encoding='utf-8') as f:
+                    f.write(annotated)
+                print(f'已写出带执行次数的 .s：'
+                      f'{os.path.abspath(args.annotate)}')
+
     return 1 if bad else 0
 
 
