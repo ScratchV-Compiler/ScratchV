@@ -1,0 +1,179 @@
+/* The generated report includes this stylesheet, so it works offline. */
+:root {
+  color-scheme: dark;
+  --outer: #0F1720;
+  --panel: #16212B;
+  --raised: #1B2833;
+  --line: #30404e;
+  --text: #f0f5fa;
+  --muted: #a7bacb;
+  --mint: #63dfbf;
+  --blue: #83b6ff;
+  --gold: #ffc77d;
+  --purple: #bfa7ff;
+  --red: #ff9e99;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--outer);
+  color: var(--text);
+  font: 15px/1.6 Inter, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+[hidden] { display: none !important }
+a { text-decoration: none; color: inherit }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: clamp(23px, 2.3vw, 32px); letter-spacing: -.025em }
+h2 { font-size: 18px }
+h3 { font-size: 15px }
+small, .muted, dt, nav, footer, .note { color: var(--muted); font-size: 13px }
+.wrap { width: min(1160px, 94%); margin: auto }
+.flex, .brand, nav, .title, .choices, .key, .tabs, .section-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.between, .title, .section-title { justify-content: space-between }
+header { border-bottom: 1px solid var(--line); background: var(--panel) }
+header .wrap { min-height: 66px; padding: 12px 0 }
+.brand { font-size: 20px; font-weight: 700; gap: 9px; letter-spacing: -.5px }
+.logo { display: flex; align-items: end; gap: 3px; transform: skew(-12deg) }
+.logo i { width: 5px; height: 14px; background: var(--mint); border-radius: 1px }
+.logo i:nth-child(2) { height: 23px }
+.logo i:last-child { height: 18px }
+nav { margin-left: 28px; gap: 24px; font-size: 14px }
+nav a:hover, summary:hover { color: var(--mint) }
+button, select {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 13px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+}
+button:hover, button[aria-pressed=true], select:hover { color: var(--mint); border-color: var(--mint) }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px }
+.title { padding: 28px 0 20px }
+.meta { color: var(--muted); margin-top: 5px; font-size: 14px }
+.status { font-size: 13px; color: var(--gold); font-weight: 600 }
+.status::before { content: ""; display: inline-block; width: 7px; height: 7px; background: currentColor; margin: 0 7px 2px 0; border-radius: 50% }
+.pass, .accent { color: var(--mint) }
+.fail { color: var(--red) }
+.warn { color: var(--gold) }
+.tabs { padding: 3px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); gap: 2px }
+.tabs button { border: none; background: transparent; padding: 5px 15px; color: var(--muted) }
+.tabs button[aria-pressed=true] { background: #27473f; color: #90f0cf }
+.stack { display: grid; gap: 18px; min-width: 0; grid-template-columns: minmax(0,1fr) }
+section, article { scroll-margin-top: 18px; min-width: 0 }
+.panel, .metrics { background: var(--panel); padding: 22px 24px; border-radius: 13px; border: 1px solid var(--line) }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); background: var(--raised); padding: 22px 0 }
+.metric { padding: 0 24px; min-width: 0 }
+.metric + .metric { border-left: 1px solid #384955 }
+.metric .label { font-size: 14px; color: #c1d0dc }
+.value { font-size: clamp(25px, 2.35vw, 33px); font-weight: 650; line-height: 1.3; margin: 6px 0; letter-spacing: -.6px; overflow-wrap: anywhere }
+.value small { font-weight: 400; letter-spacing: normal; font-size: 14px; margin-left: 5px }
+.charts, .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
+.charts > :only-child { grid-column: 1/-1 }
+.chart { display: flex; flex-direction: column; gap: 14px }
+.chart-body { display: flex; align-items: center; gap: 6%; flex: 1; padding: 6px 0 }
+.ring {
+  width: 36%;
+  max-width: 180px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.center {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--panel);
+  width: 76%;
+  height: 76%;
+}
+.center strong { font-size: 24px; line-height: 1.4 }
+.legend { flex: 1; min-width: 0; display: grid; gap: 12px }
+.key { display: grid; grid-template-columns: 10px 1fr max-content 53px; gap: 8px; font-size: 14px }
+.key small, .key b { text-align: right }
+.key b { font-weight: 500 }
+.dot { width: 9px; height: 9px; border-radius: 3px; background: var(--color) }
+.plot { display: flex; align-items: stretch; gap: 10px; flex: 1; padding: 22px 0 0; min-height: 208px }
+.axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted); font-size: 12px; padding-bottom: 30px }
+.axis span { line-height: 0 }
+.scroll { overflow-x: auto; min-width: 0; scrollbar-color: #516676 var(--panel) }
+.plot .scroll { flex: 1; margin-top: -24px; padding-top: 24px; display: flex }
+.bars { display: flex; flex: 1; margin-bottom: 30px; background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 25%); border-bottom: 1px solid var(--line) }
+.bar-col { position: relative; flex: 1; min-width: 52px; display: flex; justify-content: center; align-items: end }
+.bar { width: min(60%, 50px); background: var(--blue); border-radius: 5px 5px 0 0; position: relative }
+.bar span, .bar-col small { position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; white-space: nowrap }
+.bar span { bottom: calc(100% + 4px); background: var(--panel); padding: 0 3px; border-radius: 3px }
+.bar-col small { top: calc(100% + 7px) }
+.bar-col:hover .bar, .bar-col:focus .bar { background: var(--mint) }
+.note { line-height: 1.7; overflow-wrap: anywhere }
+.pair { display: grid; grid-template-columns: 1fr 1.55fr; gap: 22px; margin-top: 16px }
+.sample { padding: 14px 17px; border-radius: 8px; background: var(--raised); overflow-wrap: anywhere }
+.sample p { white-space: pre-wrap; margin-top: 5px; max-height: 240px; overflow: auto }
+.sample:only-child { grid-column: 1/-1 }
+.pair + .note { margin-top: 12px }
+details { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 18px }
+summary { cursor: pointer; font-size: 14px; color: var(--blue) }
+table { text-align: right; border-collapse: collapse; width: 100%; font-size: 14px; white-space: nowrap; margin: 12px 0 }
+thead { background: var(--raised) }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line) }
+th { font-weight: 500; color: var(--muted); font-size: 13px }
+td:first-child, th:first-child { text-align: left }
+tr:last-child td { border: 0 }
+.compare { display: grid; grid-template-columns: 150px 1fr 105px; gap: 15px; align-items: center; margin: 14px 0 }
+.compare b, .rank b { text-align: right; font-weight: 500 }
+.track { background: var(--line); border-radius: 4px }
+.track i { display: block; background: var(--color, var(--mint)); height: 10px; border-radius: inherit }
+.columns { margin: 18px 0 0; gap: 36px }
+.rank { display: grid; grid-template-columns: minmax(100px, 1.1fr) 1fr 65px 67px; gap: 10px; align-items: center; margin: 12px 0; font-size: 14px }
+.rank small { text-align: right }
+.rank .track i { height: 6px }
+.ref { display: none; font: 12px/1.6 "IBM Plex Mono", Consolas, monospace; color: #acbbcf; white-space: normal; overflow-wrap: anywhere; margin-top: 6px }
+.show-fields .ref { display: block }
+.show-fields td .ref { max-width: 28em }
+footer { padding: 20px 0 36px; overflow-wrap: anywhere }
+@media (max-width: 1100px) {
+  .charts { grid-template-columns: minmax(0,1fr) }
+  .chart-body { gap: 8% }
+  .legend { max-width: 420px }
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 12px }
+}
+@media (max-width: 850px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px 0 }
+  .metric:nth-child(odd) { border: 0 }
+  nav { display: none }
+}
+@media (max-width: 600px) {
+  .wrap { width: 93% }
+  .title { padding: 18px 0 14px }
+  .stack, .charts, .pair { gap: 12px }
+  .pair { grid-template-columns: minmax(0,1fr) }
+  .panel { padding: 16px }
+  .metric { padding: 0 12px }
+  .metric .label, .value small, small, .note { font-size: 12px }
+  .value { font-size: 22px }
+  .value small { margin-left: 3px }
+  .chart-body { flex-direction: column; gap: 18px }
+  .ring { width: 155px }
+  .legend { width: 100% }
+  .compare { grid-template-columns: 1fr auto; gap: 6px }
+  .compare .track { grid-row: 2; grid-column: 1/-1 }
+  .rank { font-size: 12px; grid-template-columns: minmax(70px, 1fr) .6fr 52px 55px; gap: 6px }
+  .bar-col { min-width: 38px }
+  .bar span { font-size: 11px; padding: 0 1px }
+  .axis { font-size: 11px }
+}
+@media (max-width: 385px) {
+  .value { font-size: 19px }
+  .key { font-size: 12px; gap: 5px; grid-template-columns: 9px 1fr max-content 45px }
+}

@@ -75,6 +75,25 @@ def mock_session(tmp_path,monkeypatch,response):
     return session
 
 
+@pytest.mark.parametrize('layer, error', [(-1, ValueError), (2, ValueError), (True, TypeError)])
+def test_invalid_cache_layer_keeps_session_ready(tmp_path, monkeypatch, layer, error):
+    s = mock_session(tmp_path, monkeypatch, p.Frame(p.DONE, 42, 1, 4, 512).encode())
+    with pytest.raises(error, match='layer'):
+        s.dump_cache(layer)
+    assert s.state == 'READY' and not s.serial.closed and not s.serial.sent
+    assert s.valid_length == 3 and not s.runs
+    s.decode(2)
+    assert s.valid_length == 4
+
+
+def test_failed_cache_transfer_still_invalidates_session(tmp_path, monkeypatch):
+    s = mock_session(tmp_path, monkeypatch, b'')
+    s.qmp = QMP(fail=True)
+    with pytest.raises(OSError, match='memory transport'):
+        s.dump_cache(0)
+    assert s.state == 'FAULT' and s.serial.closed
+
+
 def test_success_commits_one_bank_after_transport(tmp_path,monkeypatch):
     s=mock_session(tmp_path,monkeypatch,p.Frame(p.DONE,42,1,4,512).encode())
     a=s.decode(2)

@@ -20,6 +20,8 @@
 以下命令从仓库根目录执行，使用固定 `.venv-llm` 环境。`output/kv-full` 开始时必须不存在；两个图分开导出到同一目录。完整模型默认使用 Dynamo 导出，不升级依赖。
 
 ```bash
+(
+set -e
 .venv-llm/bin/python scripts/export_qwen3_kv_onnx.py \
   --model-dir output/qwen3-0.6b-source --output-dir output/kv-full \
   --mode prefill --threads 4
@@ -31,11 +33,14 @@
 for stage in torch ort-prefill ort-decode baseline build qemu host; do
   .venv-llm/bin/python -u probes/w6_kv_cache/full.py \
     --model-dir output/qwen3-0.6b-source --output-dir output/kv-full \
-    --stage "$stage" --cores 4 --threads 4 --timeout 3600 || break
+    --stage "$stage" --cores 4 --threads 4 --timeout 3600
 done
+)
 ```
 
-`qemu` 需要允许本地 UART/QMP socket。阶段报告是同名 JSON；成功阶段拒绝覆盖，可以从下一个阶段继续。QEMU 会话目录也必须是新目录。中断后保留失败报告及日志，重试时先归档该阶段的会话目录。
+QEMU 需要允许本地 UART/QMP socket。任一命令失败，以上命令组会停止并返回失败退出码。每个阶段写入同名 JSON。中断后先保留失败报告和日志，单独重跑失败的阶段，再继续后面的步骤。重跑 QEMU 前请归档旧的会话目录。
+
+程序会检查所依赖的报告和实际完成的用例。PyTorch、ONNX Runtime 的 Prefill、Decode 和无缓存对照分别检查 10、4、6、10 步。QEMU 检查 4 步，Host C 检查 6 步。只有编译阶段无需逐步比较。完整通过的阶段不能覆盖。旧报告即使写了 `PASS`，缺步骤也要重跑。
 
 参考用例包括有效长度 1、5、17、255，以及 Decode 写入物理位置 255；检查所有 57 个输出、每个 head 的有效 K/V、缓存输入不变、padding 隔离和历史缓存敏感性。Host C 检查文本四步和容量末端两步。真实四核 QEMU 使用生产生成循环和官方分词器，执行一次 Prefill、三次 Decode，逐步读取全部缓存与 ORT 对照，并验证 RESET 和进程回收。全模型标准沿用 W4：所有有效元素严格 `max_abs < 1e-3`、`rtol=0`，greedy token 完全一致；无效尾部要求有限，QEMU 提交后要求清零。
 

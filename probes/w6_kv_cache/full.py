@@ -30,6 +30,17 @@ ATOL = 1e-3
 POLICIES = dict(matmul_policy='blocked_fma', matmul_tile='2x4',
                 matmul_rhs_layout='column-panel', mean_policy='two-four-lane-last-axis',
                 nonlinear_policy='fp32-reference')
+CASE_STEPS = {'paris': 4, 'one_token': 2, 'short_17': 2, 'boundary_255': 2}
+ALL_STEPS = [(case, i) for case, count in CASE_STEPS.items() for i in range(count)]
+STAGE_STEPS = {
+    'torch': ALL_STEPS,
+    'ort-prefill': [(case, 0) for case in CASE_STEPS],
+    'ort-decode': [(case, i) for case, i in ALL_STEPS if i > 0],
+    'baseline': ALL_STEPS,
+    'build': [],
+    'qemu': [(case, i) for case, i in ALL_STEPS if case == 'paris'],
+    'host': [(case, i) for case, i in ALL_STEPS if case in ('paris', 'boundary_255')],
+}
 
 
 def save_json(path, value):
@@ -38,12 +49,51 @@ def save_json(path, value):
     temporary.replace(path)
 
 
+def checks_complete(stage, record):
+    """Check the actual sequence, including reports saved by earlier runs."""
+    steps = record.get('steps', [])
+    if len(steps) != len(STAGE_STEPS[stage]):
+        return False
+    for row, (case, index) in zip(steps, STAGE_STEPS[stage]):
+        # QEMU records only the Paris case and omits its name.
+        if row.get('case', 'paris' if stage == 'qemu' else None) != case or row.get('step') != index:
+            return False
+        if stage in ('torch', 'qemu') and row.get('mode') != ('decode' if index else 'prefill'):
+            return False
+        if row.get('comparison', row).get('passed') is not True:
+            return False
+    return True
+
+
+def stage_passed(stage, record):
+    return (record.get('status') == 'PASS' and record.get('passed') is True
+            and checks_complete(stage, record))
+
+
+def reference_steps(directory, stage):
+    """Reject interrupted dependencies before opening a model or starting QEMU."""
+    def require(name):
+        path = directory / f'{name}.json'
+        record = json.loads(path.read_text()) if path.exists() else {}
+        if not stage_passed(name, record):
+            raise ValueError(f'{stage} requires a successful, complete {name} stage')
+        return record
+
+    golden = require('torch')['steps']
+    if stage in ('ort-decode', 'host', 'qemu'):
+        require('ort-prefill')
+    if stage in ('host', 'qemu'):
+        require('ort-decode')
+        require('build')
+    return golden
+
+
 def publish_summary(directory):
     """Keep a compact report beside executable.json for audited CLI reuse."""
-    names = ('torch', 'ort-prefill', 'ort-decode', 'baseline', 'build', 'qemu', 'host')
     records = {name: json.loads((directory/f'{name}.json').read_text())
-               for name in names if (directory/f'{name}.json').exists()}
-    complete = len(records) == len(names) and all(r.get('passed') for r in records.values())
+               for name in STAGE_STEPS if (directory/f'{name}.json').exists()}
+    passed_stages = {name for name, record in records.items() if stage_passed(name, record)}
+    complete = len(passed_stages) == len(STAGE_STEPS)
     failed = any(r.get('status') == 'FAIL' for r in records.values())
     result = dict(schema='scratchv.full-kv-validation.v1', model='Qwen/Qwen3-0.6B',
                   passed=complete, status='PASS' if complete else 'FAIL' if failed else 'INCOMPLETE',
@@ -52,11 +102,13 @@ def publish_summary(directory):
                   layout=LAYOUT.to_dict(), policies=POLICIES, atol=ATOL, stages={})
     for name, record in records.items():
         steps = record.get('steps', [])
-        errors = [step['comparison']['max_abs'] if 'comparison' in step else step['max_abs']
-                  for step in steps]
-        result['stages'][name] = dict(status=record['status'], passed=record.get('passed', False),
+        errors = [step.get('comparison', step).get('max_abs') for step in steps]
+        passed = name in passed_stages
+        status = 'INCOMPLETE' if record['status'] == 'PASS' and not passed else record['status']
+        result['stages'][name] = dict(status=status, passed=passed,
             seconds=record.get('seconds'), peak_rss_bytes=record.get('peak_rss_bytes'),
-            checked_steps=len(steps), max_abs=max(errors, default=None), report=f'{name}.json')
+            checked_steps=len(steps), max_abs=max((e for e in errors if e is not None), default=None),
+            report=f'{name}.json')
     build = records.get('build', {})
     for name in ('executable_sha256', 'weight_bytes', 'unshared_weight_bytes', 'layout'):
         if name in build:
@@ -131,10 +183,10 @@ def compare(actual, expected, length, *, check_greedy=True):
 def cases():
     tokenizer = Qwen3Tokenizer.from_directory(ROOT/'assets/qwen3-0.6b/tokenizer')
     ids = tokenizer.encode('The capital of France is', add_special_tokens=False)
-    return [dict(name='paris', tokens=ids, steps=4),
-            dict(name='one_token', tokens=[42], steps=2),
-            dict(name='short_17', tokens=np.random.default_rng(17).integers(1,151643,17).tolist(),steps=2),
-            dict(name='boundary_255', tokens=np.random.default_rng(255).integers(1,151643,255).tolist(),steps=2)]
+    prompts = {'paris': ids, 'one_token': [42],
+               'short_17': np.random.default_rng(17).integers(1,151643,17).tolist(),
+               'boundary_255': np.random.default_rng(255).integers(1,151643,255).tolist()}
+    return [dict(name=name, tokens=prompts[name], steps=count) for name, count in CASE_STEPS.items()]
 
 
 def torch_stage(args, report):
@@ -199,8 +251,8 @@ def ort_session(path, threads):
 
 
 def ort_stage(args, report, mode):
+    golden = reference_steps(args.output_dir, f'ort-{mode}')
     session = ort_session(args.output_dir/f'{mode}.onnx',args.threads)
-    golden = json.loads((args.output_dir/'torch.json').read_text())['steps']
     report['steps'] = []
     cache, last_case = None, None
     for entry in golden:
@@ -247,8 +299,8 @@ def ort_stage(args, report, mode):
 
 
 def baseline_stage(args, report):
+    golden = reference_steps(args.output_dir, 'baseline')
     session=ort_session(ROOT/'assets/qwen3-0.6b/onnx/model.onnx',args.threads)
-    golden=json.loads((args.output_dir/'torch.json').read_text())['steps']
     report['steps']=[]
     for entry in golden:
         feed=prepare_prefill(entry['tokens'],LAYOUT)
@@ -304,6 +356,7 @@ def host_stage(args,report):
     import shutil
     import subprocess
     from scratchv.runtime.riscv_session import load_session_executable
+    golden = reference_steps(args.output_dir, 'host')
     exe=load_session_executable(args.output_dir/'executable.json')
     rows=exe.evidence['weight_mappings']
     arrays=[np.memmap(exe.bundle_dir/'weights.bin',dtype=np.dtype({'f32':'<f4','i32':'<i4','i64':'<i8'}[s['dtype']]),
@@ -322,7 +375,7 @@ def host_stage(args,report):
         function.argtypes=[ptr,ptr,ctypes.c_void_p,ctypes.c_size_t,ptr];functions.append(function)
     report['steps']=[]
     cache=None
-    for entry in json.loads((args.output_dir/'torch.json').read_text())['steps']:
+    for entry in golden:
         # Full C verifies both ordinary text and the final physical cache slot.
         if entry['case'] not in ('paris','boundary_255'):continue
         mode=0 if entry['mode']=='prefill' else 1
@@ -346,12 +399,13 @@ def host_stage(args,report):
 def qemu_stage(args,report):
     from scratchv.runtime.riscv_session import QemuSession,load_session_executable
     from probes.w4_qwen3_full.fma_conformance import run_probe
+    golden = reference_steps(args.output_dir, 'qemu')
     exe=load_session_executable(args.output_dir/'executable.json')
     if exe.cores != args.cores or exe.evidence.get('policies') != POLICIES:
         raise ValueError('Reused target core count or arithmetic policies differ')
     report['fma_conformance']=run_probe(args.output_dir/'fma-conformance',cc=exe.toolchain.cc,qemu=exe.toolchain.qemu)
     if not report['fma_conformance'].get('passed'):raise AssertionError('FMA preflight failed')
-    entries=[r for r in json.loads((args.output_dir/'torch.json').read_text())['steps'] if r['case']=='paris']
+    entries=[r for r in golden if r['case']=='paris']
     report['steps']=[]
     session=QemuSession(exe,args.output_dir/'qemu',timeout=args.timeout)
     try:
@@ -418,14 +472,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir',required=True,type=Path)
     parser.add_argument('--model-dir',type=Path,default=ROOT/'output/qwen3-0.6b-source')
-    parser.add_argument('--stage',required=True,choices=('torch','ort-prefill','ort-decode','baseline','build','host','qemu'))
+    parser.add_argument('--stage',required=True,choices=STAGE_STEPS)
     parser.add_argument('--cores',type=int,choices=(1,2,4),default=4)
     parser.add_argument('--threads',type=int,default=4)
     parser.add_argument('--timeout',type=float,default=3600)
     args=parser.parse_args()
     args.output_dir=args.output_dir.resolve();args.model_dir=args.model_dir.resolve()
     report_path=args.output_dir/f'{args.stage}.json'
-    if report_path.exists() and json.loads(report_path.read_text()).get('passed'):
+    if report_path.exists() and stage_passed(args.stage, json.loads(report_path.read_text())):
         raise FileExistsError(f'Already successful: {report_path}')
     args.output_dir.mkdir(parents=True,exist_ok=True)
     started=time.perf_counter()
@@ -441,6 +495,8 @@ def main():
         elif args.stage=='build':build_stage(args,report)
         elif args.stage=='host':host_stage(args,report)
         elif args.stage=='qemu':qemu_stage(args,report)
+        if not checks_complete(args.stage, report):
+            raise ValueError(f'{args.stage} did not pass all {len(STAGE_STEPS[args.stage])} expected checks')
         report.update(passed=True,status='PASS')
     except BaseException as exc:
         report.update(status='FAIL',error=f'{type(exc).__name__}: {exc}',traceback=traceback.format_exc())
