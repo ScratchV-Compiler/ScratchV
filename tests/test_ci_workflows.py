@@ -166,7 +166,7 @@ def test_linux_reproduction_check_runs_without_a_path_filter():
         assert jobs[name]['needs'] == 'scope'
         assert jobs[name]['if'] == "needs.scope.outputs.docs_only == 'false'"
     links = next(step for step in steps if step.get('name') == 'Check documentation links')
-    assert links['if'] == "steps.scope.outputs.docs_only == 'true'"
+    assert 'if' not in links
     assert links['run'] == 'python3 scripts/check_docs_links.py'
     step = next(step for step in steps if step.get('name') == 'Check public instructions and Bash syntax')
     assert step['run'] == 'python3 scripts/check_linux_repro_docs.py --check-bash'
