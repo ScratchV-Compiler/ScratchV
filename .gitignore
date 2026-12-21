@@ -41,6 +41,8 @@ docs/topics/html/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+# 本地调优工具构建出的 QEMU 插件（由 tuning/plugin/build.sh 生成）
+scratchv/backend/kernels/tuning/plugin/cache.so
 # CFG visualization artifacts (generated, never commit)
 *.dot
 *.png

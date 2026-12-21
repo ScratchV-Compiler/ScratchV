@@ -6,8 +6,11 @@
 > - `bodies/conv2d.py` —— 生成器本体，所有开关在这里；
 > - 本文 —— 怎么用、怎么看结果、什么时候该动哪个开关。
 >
-> 文中提到的 `conv2d_tune` 是一个本机测量脚本，**不随仓库分发**。
-> 没有它也能生成和提交，只是不能在本机量代价。
+> 文中提到的 `conv2d_tune` 是仓库自带的调优脚本，和生成器放在一起；
+> 它自己生成输入、编译、仿真、对答案、统计代价，全部步骤都在本机完成，
+> 不需要联网。需要本机有 clang（RISC-V 目标）、qemu-riscv32 和 gcc；
+> 缓存插件缺失时脚本会自动构建一次。没有这套工具链也能生成和提交，
+> 只是不能在本机量代价。
 
 ---
 
@@ -28,13 +31,13 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 ```
 
-**如果你手上有本机测量脚本**，它可以试跑每组形状的代价，用法见第 4 节；
-没有它也不影响生成和提交。想调优的话，最小流程就是两条命令：
+**用仓库自带的调优脚本**可以试跑每组形状的代价，用法见第 4 节。
+想调优的话，最小流程就是两条命令：
 
 ```bash
 # 1) 定候选值：工具把这些值的组合逐个测一遍并排名
 python3 -m scratchv.backend.kernels.conv2d_tune \
-    --sizes <n1>,<n2> \
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=1,2,4 --sweep c_unroll=1,2,4
 
 # 2) 按输出最后一行的「推荐配置」生成（这里以默认值为例）
@@ -43,7 +46,8 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
 ```
 
 扫描范围是你定的，工具只负责穷举和测量；结果怎么读、现场怎么选见第 4 节。
-`--sizes` 必填：要测哪几组形状由你自己指定，脚本不会替你选
+要测哪些形状由你自己指定：`--shapes batch,H,W,Cin,Cout,K` 逐组列出，
+或用 `--shape-range 维度=区间` 加 `--count` 让工具随机抽
 （排名也只在所选的点内有效）。
 
 ---
@@ -239,16 +243,33 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
 > 题目形状写在输入头的 6 个 int32 里，生成器在运行时自己读。
 > 所以**同一份 `.s` 对所有形状通用**，不需要为每组形状单独生成。
 
-### 4.2 在本机比较参数（需要自备测量脚本）
+### 4.2 在本机测量
 
-仓库不包含测量脚本。如果你手上有它（作者本机保留的那份），
-它可以对每组形状跑出指令数、未命中次数和 cost。流程如下：
+脚本是 `scratchv/backend/kernels/conv2d_tune.py`，随仓库分发。
+它在本机完成全部步骤：按题目格式生成输入、算参考结果、编译、qemu 仿真、
+对答案、统计代价。需要 clang（RISC-V 目标）、qemu-riscv32 和 gcc；
+缓存插件第一次会由 `tuning/plugin/build.sh` 自动构建。
+
+形状由你自己指定，两种给法都行：
+
+```bash
+# 逐组列出完整形状 batch,H,W,Cin,Cout,K
+--shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5
+
+# 给每个维度的区间或候选值，让工具随机抽 5 组
+--shape-range batch=1:2 --shape-range H=2:10 --shape-range W=2:10 \
+--shape-range Cin=2:32 --shape-range Cout=4:24 --shape-range K=3,5 \
+--count 5
+```
+
+取公布区间里有代表性的形状即可。流程如下：
 
 #### 第 1 步：量一遍默认配置
 
 ```bash
 python3 -m scratchv.backend.kernels.conv2d_tune --measure \
-    --sizes <n1>,<n2>
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5
+```
 
 记下每个形状的 cost 和合计。这是起点。
 
@@ -256,7 +277,7 @@ python3 -m scratchv.backend.kernels.conv2d_tune --measure \
 
 ```bash
 python3 -m scratchv.backend.kernels.conv2d_tune \
-    --sizes <n1>,<n2> \
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=1,2,4 \
     --sweep c_unroll=1,2,4 \
     --json /tmp/conv2d_sweep.json
@@ -288,7 +309,7 @@ python3 -m scratchv.backend.kernels.conv2d_tune \
 
 ```bash
 python3 -m scratchv.backend.kernels.conv2d_tune \
-    --sizes <n1>,<n2> \
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --set oc_block=4 --set c_unroll=4 \
     --sweep code_pad=0,16,32,48,64,80,96,112 \
     --sweep text_pad=0,16,32 --sweep data_align=0,64
@@ -337,7 +358,8 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
    ```
    不需要测量环境。
 
-> 仓库不带测量脚本；现场按候选文件和评测反馈来选，不要依赖测量。
+> 现场如果没有本机工具链，就按候选文件和评测反馈来选；
+> 能带上本机环境时，优先用 4.2 节量出来的结果。
 
 ---
 
@@ -365,6 +387,66 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
 一个常见的误判：指令数降了，cost 却没降——那多半是 i_miss 涨了。
 每个 i_miss 值 15 条指令。conv2d 的 i_miss 很小，这个风险比 fwht 低，
 但不是零。
+
+### 5.1 看每一段代码花了多少（可选）
+
+参数和形状定下来后，想知道剩下的指令和未命中落在哪个循环，加 `--profile`：
+
+```bash
+python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+    --shapes 1,8,8,4,8,3 --top 8
+```
+
+它按生成的循环标签把程序拆开，报每段的指令数、d_miss、i_miss 和折算后的
+cost。上面这个形状的实测结果（节选）：
+
+```
+  按代码段：
+    代码段             指令数   占比    d_miss  i_miss      cost   占比
+    输入通道循环          63888  78.0%       34       4     64458  77.6%
+    卷积核循环           14476  17.7%        0       4     14536  17.5%
+    输出位置循环           2130   2.6%        0       1      2145   2.6%
+    写回输出             1280   1.6%       33       0      1775   2.1%
+  按指令类型（内核代码，静态 / 动态）：
+    类型      静态条数   占比      动态次数    占比
+    读           41    15.1%       19366    23.7%
+    写            5     1.8%         512     0.6%
+    浮点          30    11.1%       16000    19.6%
+    整数         146    53.9%       35582    43.5%
+    分支          49    18.1%       10375    12.7%
+    合计         271   100.0%       81835   100.0%
+  最内层循环（控制 = 整数 + 分支，按静态循环体算，是上限）：
+    循环                      循环体   进入次数   分支/轮  整数/轮  控制占比   动态指令
+    .Lcmain_bm                   55    968       1      18    34.5%     53240
+```
+
+conv2d 的乘加都在最内层 c 循环，所以「输入通道循环」通常占大头；
+「写回输出」指令不多，但每个输出缓存行只碰一次，d_miss 的占比会比指令
+占比高。未命中记在第一个碰到该 64B 缓存行的指令上。
+
+「按指令类型」里整数占比高，主要是卷积地址计算、循环计数和边界判断，
+不是乘加本身；「最内层循环」的 `控制占比` 把整数和分支都算进去，是控制
+开销的上限。想确认哪些整数是必要的地址计算，就看下面标注过的 .s。
+
+`--profile` 要跑两次（单步一次数指令，插件一次统计未命中），比正常测量
+慢，只挑一两个代表形状开。自检、「最热/最费指令」列表和缓存模型的说明，
+见 `tuning/README.md` 的「逐段剖析」一节。
+
+想直接看汇编里哪一行热，用 `--annotate`（自动开启 `--profile`，一次只能
+给一个形状）：
+
+```bash
+python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+    --annotate ~/conv2d_profiled.s
+```
+
+`--annotate` 一次只接受一个形状。如果重复写 `--shapes`、或用分号隔开多组
+形状，剖析报告仍会逐个打印，但不会写出标注文件，命令会报错退出。要标
+多个形状，就分几次跑，每次换一个输出文件名。
+
+标注文件每条指令行尾有执行次数、未命中（如果有）和类型标签，例如
+`flw fs0, 8(a3)  # x968 d_miss=14 [读]`；文件头除了各代码段，还会列出
+按指令类型的统计和最内层循环表。
 
 ---
 
@@ -458,7 +540,7 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `编译失败：R_RISCV_ALIGN ... --no-relax` | 在 `.text` 里用了 `.balign` | 不要手改 `.text` 对齐；用 `code_pad` 挪落点 |
-| 某个形状“结果不对” | 参数组合把某条路径写错，或手改了文件 | 先用 `--measure --sizes` 只测几个点缩小范围；用默认参数重新生成 |
+| 某个形状“结果不对” | 参数组合把某条路径写错，或手改了文件 | 先用 `--measure --shapes` 只测几个点缩小范围；用默认参数重新生成 |
 | 越界写到输出区之外 | 参数组合或手改把地址算错 | 生成器不会用栈、也不会写出 `a1` 之外；换回默认参数重新生成 |
 | 全部“运行失败（退出码 -11）” | 段错误，通常是手改或参数非法 | 换回默认参数重新生成；`--set` 只填文档里列出的名字 |
 | 生成时报“浮点寄存器不够” | `oc_block` 超过目标机器的浮点寄存器容量 | 只用 1/2/4；目标机器 32 个浮点寄存器时 4 一定够 |
@@ -489,39 +571,54 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
 ## 9. 命令速查
 
 生成用仓库自带的入口，不需要任何外部环境。
-`conv2d_tune` 是作者本机的测量脚本（不随仓库分发），只有你手上有它时才能用。
+`conv2d_tune` 也在仓库里，测量/扫参需要本机有 clang、qemu-riscv32 和 gcc。
 
 ```bash
-# 生成默认配置（仓库自带）
+# 生成默认配置
 python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s
 
 # 指定参数生成
 python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 
-# 以下测量/扫参命令需要作者本机的 conv2d_tune（不随仓库分发）
-# 测一组参数（--sizes 必填）
+# 测一组参数（--shapes 逐组列出，或 --shape-range 随机抽）
 python3 -m scratchv.backend.kernels.conv2d_tune --measure \
-    --sizes <n1>,<n2> --set oc_block=4 --set c_unroll=4
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
+    --set oc_block=4 --set c_unroll=4
 
-# 只测某几组形状（调试更快；把占位符换成你想测的规模）
-python3 -m scratchv.backend.kernels.conv2d_tune --measure --sizes <n1>,<n2>
+# 给每个维度区间，随机抽 5 组形状
+python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+    --shape-range batch=1:2 --shape-range H=2:10 --shape-range W=2:10 \
+    --shape-range Cin=2:32 --shape-range Cout=4:24 --shape-range K=3,5 \
+    --count 5
 
-# 扫主参数（--sizes 必填）
+# 只测某几组形状（调试更快）
+python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+    --shapes 1,8,8,4,8,3
+
+# 扫主参数
 python3 -m scratchv.backend.kernels.conv2d_tune \
-    --sizes <n1>,<n2> \
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=1,2,4 --sweep c_unroll=1,2,4
 
-# 扫代码/数据落点（--sizes 必填）
+# 扫代码/数据落点
 python3 -m scratchv.backend.kernels.conv2d_tune \
-    --sizes <n1>,<n2> \
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --set oc_block=4 --set c_unroll=4 \
     --sweep code_pad=0,16,32,48,64,80,96,112
 
-# 把扫描结果存下来，事后对比（--sizes 必填）
+# 把扫描结果存下来，事后对比
 python3 -m scratchv.backend.kernels.conv2d_tune \
-    --sizes <n1>,<n2> \
+    --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=2,4 --sweep c_unroll=2,4 --json /tmp/sweep.json
+
+# 看每段代码花了多少（只挑一个代表形状，比正常测量慢）
+python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+    --shapes 1,8,8,4,8,3 --top 8
+
+# 把执行次数和未命中标回 .s
+python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+    --annotate ~/conv2d_profiled.s
 ```
 
 参数含义再抄一遍：
