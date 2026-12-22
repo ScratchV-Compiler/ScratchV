@@ -60,6 +60,9 @@ def test_continuous_requests_reset_and_reuse_metadata(executable,tmp_path):
     with QemuSession(exe,tmp_path/'run',timeout=20) as s:
         pid=s.process.pid
         s.reset();s.prefill([1,2,3])
+        with pytest.raises(ValueError, match='layer'):
+            s.dump_cache(1)  # Only layer 0 exists. The same session must remain usable.
+        assert len(s.dump_cache(0)) == 2
         for step in range(3):
             s.decode(4)
             cache=s.dump_cache()

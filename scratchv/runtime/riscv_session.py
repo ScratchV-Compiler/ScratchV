@@ -511,14 +511,15 @@ class QemuSession:
 
     def dump_cache(self, layer=None):
         """Explicit debug-only KV transfer; ordinary generation reads logits only."""
+        cache = self.executable.cache_layout
+        if layer is not None:
+            layer = _integer(layer, 'layer', maximum=cache.layers-1)
         if not self._lock.acquire(blocking=False):
             raise RuntimeError('Overlapping KV session requests are unsupported')
         try:
             if self.state!='READY':
                 raise RuntimeError('Cannot inspect a failed/closed session')
-            cache = self.executable.cache_layout
-            indices = range(2*cache.layers) if layer is None else range(
-                2*_integer(layer,'layer',maximum=cache.layers-1),2*int(layer)+2)
+            indices = range(2*cache.layers) if layer is None else range(2*layer, 2*layer+2)
             self._operation_deadline = time.monotonic()+self.timeout
             self._remaining()
             self.qmp.deadline = self._operation_deadline

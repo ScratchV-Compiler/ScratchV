@@ -1,6 +1,6 @@
 # W6 Attention 与 KV 生成测试
 
-从仓库根目录运行，使用已安装 `.[llm-deploy]` 的 Linux Python 3.12 环境。测试输入由 NumPy 构造，不需要完整模型权重。大部分测试使用本机 C 编译器和 pthread；`test_attention_kv_integration.py` 还包含一项真实 4 核 QEMU 小图测试，需要 RV64 编译工具链和 `qemu-system-riscv64`。
+从仓库根目录运行，使用已安装 `.[llm-deploy]` 的 Linux Python 3.12 环境。测试使用临时报告和小型计算图，不需要完整模型权重。运行全部测试需要本机 C 编译器、pthread、Zig 0.14.1 和 `qemu-system-riscv64`。常驻 QEMU 会话测试还需要本地套接字权限。
 
 ```bash
 python -m pytest tests/llm-deploy/w6 -q
@@ -25,6 +25,13 @@ python -m pytest tests/llm-deploy/w6/test_attention_decode.py -k normalizes_the_
 ```bash
 python -m pytest tests/llm-deploy/w6/test_attention_kv_integration.py -q
 ```
+
+## 分阶段验证与常驻 QEMU 会话
+
+| 测试 | 通过条件 | 单独运行 |
+| --- | --- | --- |
+| 分阶段验证 | 上游中断、缺少步骤或重复步骤时不能通过。补齐后允许重试，完整成功的报告不能覆盖。只用临时 JSON，不启动 QEMU。 | `python -m pytest tests/llm-deploy/w6/test_kv_full.py -q` |
+| 常驻 QEMU 会话 | 1、2、4 核下连续生成、缓存读取、重置和构建复用结果正确。输错层号后仍能继续生成。异常退出、取消、超时和数值错误能被识别并回收进程。需要编译并启动模拟器。 | `python -m pytest tests/llm-deploy/w6/test_kv_session.py -q` |
 
 ## KV 生成命令行与冻结用例
 
