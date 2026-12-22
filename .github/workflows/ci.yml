@@ -37,7 +37,6 @@ jobs:
       - name: Check public instructions and Bash syntax
         run: python3 scripts/check_linux_repro_docs.py --check-bash
       - name: Check documentation links
-        if: steps.scope.outputs.docs_only == 'true'
         run: python3 scripts/check_docs_links.py
 
   llm:

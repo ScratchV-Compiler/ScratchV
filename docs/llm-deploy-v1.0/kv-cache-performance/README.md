@@ -1,5 +1,7 @@
 # KV cache 推理性能报告
 
+本页记录 KV cache 接入时的测量。W6 接入后的三条用例和开启缓存前后的同条件对照见 [W6 README](../W6/README.md)，各阶段耗时与优化顺序见[精简分析](../W6/EXPERIMENTS.md)。
+
 ## 查看推理性能图表
 
 在仓库根目录运行以下命令，用 Python 3 标准库将已有的完整模型数据转成一份离线网页。
@@ -11,6 +13,8 @@ python -m probes.visualize_profile \
 ```
 
 用浏览器打开 `output/profile.html`。示例来自下文的四核 Qwen3-0.6B 实测，生成 4 个 token，整轮验证用时 304.887 秒。图中处理提示词的请求用时为 236.473 秒，其中前向用时为 236.458 秒，剩余时间主要用于读取模型输出。
+
+示例中的 5.68 GB 是宿主机上 QEMU 进程常驻内存的采样峰值（`sampled_peak_qemu_rss_bytes`）。这次为虚拟机配置了 3,338 MiB 内存（`guest_ram_bytes`），两项统计的范围不同。
 
 查看自己的结果时，把 `--report` 换成 `scripts/run_inference.py` 输出目录下的 `report.json`。命令只读取现有数据。网页会包含报告里的输入和生成文字，可以复制到其他机器上离线查看。
 

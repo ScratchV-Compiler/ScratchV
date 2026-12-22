@@ -6,8 +6,11 @@
 > - `bodies/fwht.py` —— 生成器本体，所有开关在这里；
 > - 本文 —— 怎么用、怎么看结果、什么时候该动哪个开关。
 >
-> 文中提到的 `fwht_tune` 是一个本机测量脚本，**不随仓库分发**。
-> 没有它也能生成和提交，只是不能在本机量代价。
+> 文中提到的 `fwht_tune` 是仓库自带的调优脚本，和生成器放在一起；
+> 它自己生成输入、编译、仿真、对答案、统计代价，全部步骤都在本机完成，
+> 不需要联网。需要本机有 clang（RISC-V 目标）、qemu-riscv32 和 gcc；
+> 缓存插件缺失时脚本会自动构建一次。逐段剖析（`--profile`）另外需要
+> `llvm-objdump`。没有这套工具链也能生成和提交，只是不能在本机量代价。
 
 ---
 
@@ -28,13 +31,13 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 ```
 
-**如果你手上有本机测量脚本**，它可以试跑每个尺寸的代价，用法见第 4 节；
-没有它也不影响生成和提交。想调优的话，最小流程就是两条命令：
+**用仓库自带的调优脚本**可以试跑每个尺寸的代价，用法见第 4 节。
+想调优的话，最小流程就是两条命令：
 
 ```bash
 # 1) 定候选值：工具把这些值的组合逐个测一遍并排名
 python3 -m scratchv.backend.kernels.fwht_tune \
-    --sizes <N1>,<N2> \
+    --sizes 64,256,1024 \
     --sweep radix=4,8,16 --sweep unroll=4,8,16 --sweep block_unroll=1,2
 
 # 2) 按输出最后一行的「推荐配置」生成（这里以默认值为例）
@@ -43,7 +46,8 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
 ```
 
 扫描范围是你定的，工具只负责穷举和测量；结果怎么读、现场怎么选见第 4 节。
-`--sizes` 必填：要测哪些尺寸由你自己指定，脚本不会替你选；
+要测哪些尺寸由你自己指定：`--sizes 64,256,1024` 是逐点列出，
+`--size-range 64:2048 --count 5` 是给区间让工具随机抽 5 个 2 的幂。
 排名只在所选的点内有效。
 
 ---
@@ -207,16 +211,30 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
 产物开头有一段注释，写明本次开了哪些 pass、每个参数是多少。
 **提交前核对这段注释**，确认和你选的配置一致。
 
-### 4.2 在本机比较参数（需要自备测量脚本）
+### 4.2 在本机测量
 
-仓库不包含测量脚本。如果你手上有它（作者本机保留的那份），
-它可以对每个尺寸跑出指令数、未命中次数和 cost。流程如下：
+脚本是 `scratchv/backend/kernels/fwht_tune.py`，随仓库分发。
+它在本机完成全部步骤：按题目格式生成输入、算参考结果、编译、qemu 仿真、
+对答案、统计代价。需要 clang（RISC-V 目标）、qemu-riscv32 和 gcc；
+缓存插件第一次会由 `tuning/plugin/build.sh` 自动构建。
+
+尺寸由你自己指定，两种给法都行：
+
+```bash
+# 逐点列出
+--sizes 64,256,1024
+
+# 给区间，让工具随机抽若干个 2 的幂
+--size-range 64:2048 --count 5
+```
+
+取公布区间里有代表性的尺寸即可。流程如下：
 
 #### 第 1 步：量一遍默认配置
 
 ```bash
 python3 -m scratchv.backend.kernels.fwht_tune --measure \
-    --sizes <N1>,<N2>
+    --sizes 64,256,1024
 ```
 
 记下各点的 cost 和合计，作为起点。
@@ -225,7 +243,7 @@ python3 -m scratchv.backend.kernels.fwht_tune --measure \
 
 ```bash
 python3 -m scratchv.backend.kernels.fwht_tune \
-    --sizes <N1>,<N2> \
+    --sizes 64,256,1024 \
     --sweep radix=4,8,16 \
     --sweep unroll=4,8,16 \
     --sweep block_unroll=1,2 \
@@ -257,7 +275,7 @@ python3 -m scratchv.backend.kernels.fwht_tune \
 
 ```bash
 python3 -m scratchv.backend.kernels.fwht_tune \
-    --sizes <N1>,<N2> \
+    --sizes 64,256,1024 \
     --set radix=16 --set unroll=8 \
     --sweep code_pad=0,16,32,48,64,80,96,112 \
     --sweep text_pad=0,16,32 --sweep data_align=0,64
@@ -306,7 +324,130 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht_r8_u4.s \
    ```
    不需要测量环境。
 
-> 仓库不带测量脚本；现场按候选文件和评测反馈来选，不要依赖测量。
+> 现场如果没有本机工具链，就按候选文件和评测反馈来选；
+> 能带上本机环境时，优先用 4.2 节量出来的结果。
+
+### 4.4 看每一段代码花了多少（可选）
+
+参数扫完、还想知道「剩下的指令和缓存未命中花在哪」时，加 `--profile`。
+它把程序按代码段拆开，报每段的指令数、L1 数据/指令未命中，以及折算后的
+`cost`：
+
+```bash
+python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
+    --sizes 256,1024 --top 8
+```
+
+输出接在正常测量结果后面，形如（N=1024）：
+
+```
+N=1024: 共 26247 条指令，198 条不同指令，落在 15 个 64B 代码块里
+  自检：与正常测量的指令数一致
+  缓存：d_miss=130，i_miss=15；按地址合计一致，cost=28422
+  按代码段：
+    代码段             指令数   占比    d_miss  i_miss      cost   占比
+    主循环             19873  75.7%        0       4     19933  70.1%
+    第一段块循环           6343  24.2%      129       7      8383  29.5%
+    测试程序               22   0.1%        1       1        52   0.2%
+    内核入口                8   0.0%        0       2        38   0.1%
+    小尺寸兜底               1   0.0%        0       1        16   0.1%
+  按指令类型（内核代码，静态 / 动态）：
+    类型      静态条数   占比      动态次数    占比
+    读           46    17.2%        7168    27.3%
+    写           47    17.5%        7168    27.3%
+    浮点         114    42.5%       10240    39.0%
+    整数          37    13.8%        1119     4.3%
+    分支          24     9.0%         530     2.0%
+    合计         268   100.0%       26225   100.0%
+  最内层循环（控制 = 整数 + 分支，按静态循环体算，是上限）：
+    循环                      循环体   进入次数   分支/轮  整数/轮  控制占比   动态指令
+    .Lfwht_inner                 51    384       1       2     5.9%     19584
+    .Lfwht_blkloop16             99     64       1       2     3.0%      6336
+  最热的 8 条指令：
+    0x000114d0 x384     flw ft1, 0(s1)             [主循环] d_miss=0 i_miss=0 cost=384
+    ...
+  最费的 8 条指令（自身 cost = 次数 + 15×未命中）：
+    0x0001132c x64      flw ft3, 12(a3)            [第一段块循环] d_miss=64 i_miss=0 cost=1024
+    ...
+```
+
+读法：
+
+- **`cost` 这一列才是「这一段真正值多少钱」**，算法就是计分用的
+  `指令数 + 15 × (d_miss + i_miss)`。上面的例子里主循环占 75.7% 的指令，
+  但数据未命中几乎都在第一段，按 cost 算第一段升到 29.5%。
+- 「按指令类型」把内核代码分成读、写、浮点、整数、分支。静态占比按代码
+  条数算，动态占比按执行次数算；浮点的 load/store 归到读/写。
+- 「最内层循环」看循环体大小和控制开销：`控制占比` 是「整数 + 分支」占
+  循环体的比例，是上限（有些整数是指针计算，不完全是控制）。只列最内层，
+  避免把内层指令重复算到外层。上面的例子里 `.Lfwht_inner` 每轮 51 条，
+  只有 3 条是控制（1 分支 + 2 指针加），占 5.9%。
+- 「最热指令」按执行次数排；「最费指令」按每条指令自己的 cost 排。
+  次数多但全命中的指令，和最费的那几条可能不是同一批。
+- 未命中记在**第一个碰到这条 64B 缓存行的指令**上；同一行后面的访问算
+  命中。所以某条 load 只执行 64 次却背了 64 次未命中是正常的：它每次
+  迭代都第一个碰到新的一行。
+
+几个注意点：
+
+- 需要本机有 `llvm-objdump`（装 clang 时一般自带）和缓存插件。
+  `--profile` 要跑两次：单步一次数指令，插件一次统计未命中，比正常测量
+  慢不少，**只挑一两个代表尺寸开，不要放进扫参**。
+- 自检有三项：指令数与正常测量一致；按地址拆开的 `d_miss` / `i_miss`
+  合计与插件汇总一致；`cost` 合计与正常测量一致。任何一项对不上，拆分
+  结果都仅供参考。
+- 缓存模型与计分完全一致（32KB、4 路、64B），不是另算一套。
+- 改过插件源码后，脚本会发现 `cache.so` 比源码旧并自动重建；也可以手动
+  执行 `sh tuning/plugin/build.sh`。
+- 扫描模式（`--sweep`）下会自动跳过剖析，只在单组参数时生效。
+
+### 4.5 把执行次数和未命中标回 .s（可选）
+
+想直接对着汇编看哪一行被反复执行、哪一行引起缓存未命中，用 `--annotate`：
+它在生成并剖析之后，把统计写成行尾注释，另存一份文件：
+
+```bash
+python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
+    --annotate ~/fwht_profiled_n1024.s
+```
+
+文件开头会写明这个尺寸的指令数、缓存未命中，其中多少来自这份 .s、多少来自
+测试程序入口（入口那几条不在选手代码里，所以不会被标注），并列出各代码段的
+指令数、未命中、`cost` 和百分比（百分比以「本文件」的数据为分母）。正文就是
+原来的生成结果，每条指令后面多了执行次数和类型标签（`[读]` / `[写]` /
+`[浮点]` / `[整数]` / `[分支]`）；有未命中的行再标上 `d_miss=` / `i_miss=`：
+
+```
+# 缓存：本文件 d_miss=129，i_miss=14；另 d_miss=1，i_miss=1 在测试程序入口
+# 按代码段：
+#   代码段             指令数   占比    d_miss  i_miss      cost   占比
+#   主循环             19873  75.8%        0       4     19933  70.3%
+#   第一段块循环           6343  24.2%      129       7      8383  29.5%
+# 按指令类型（本文件，静态 / 动态）：
+#   类型      静态条数   占比      动态次数    占比
+#   读           46    17.2%        7168    27.3%
+#   ...
+# 最内层循环（控制 = 整数 + 分支，按静态循环体算，是上限）：
+#   循环                      循环体   进入次数   分支/轮  整数/轮  控制占比   动态指令
+#   .Lfwht_inner                 51    384       1       2     5.9%     19584
+...
+    flw f0, 0(a3)                         # x64 d_miss=1 [读]
+    flw f3, 12(a3)                        # x64 d_miss=64 [读]
+    flw f8, 32(a3)                        # x64 i_miss=1 [读]
+    fsw f0, 0(a4)                         # x64 d_miss=64 [写]
+    sb  zero, 0(a5)                       # x1 [写]
+```
+
+几点说明：
+
+- `--annotate` 会自动开启 `--profile`，一次只能给一个尺寸（多个尺寸时
+  不知道该把哪次的次数写进去）。用 `--sizes 256,1024` 给了多个尺寸时，
+  剖析报告仍会逐个打印，但不会写出标注文件，命令会报错退出；要标多个，
+  就分几次跑，每次换一个输出文件名。
+- 标注按地址顺序一一对应。万一源码指令行数和反汇编指令数对不上
+  （例如某条伪指令被展开成多条），工具会直接报错而不写出文件——
+  宁可不标，也不标错行。
+- 没执行到的行显示 `# x0`，是正常的（比如这个尺寸下不会走的分支）。
 
 ---
 
@@ -317,7 +458,7 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht_r8_u4.s \
   <N>    <instr>  <d_miss> <i_miss> <cost>
 ```
 
-> 实际数值请用本机测量脚本按自选尺寸跑出来；这里只说明每一列怎么看。
+> 实际数值用第 4.2 节的脚本按自选尺寸跑出来；这里只说明每一列怎么看。
 > 生成和提交都不需要知道具体 N。
 
 - **instr**：执行了多少条指令。主要由 `N log N` 的蝶形数和每个蝶形的 6 条决定。
@@ -429,38 +570,49 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht_r8_u4.s \
 ## 9. 命令速查
 
 生成用仓库自带的入口，不需要任何外部环境。
-`fwht_tune` 是作者本机的测量脚本（不随仓库分发），只有你手上有它时才能用。
+`fwht_tune` 也在仓库里，测量/扫参需要本机有 clang、qemu-riscv32 和 gcc。
 
 ```bash
-# 生成默认配置（仓库自带）
+# 生成默认配置
 python3 -m scratchv.backend.kernels --problem fwht -o fwht.s
 
 # 指定参数生成
 python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 
-# 以下测量/扫参命令需要作者本机的 fwht_tune（不随仓库分发）
-# 测一组参数（--sizes 必填）
+# 测一组参数（--sizes 逐点列出，或 --size-range 随机抽）
 python3 -m scratchv.backend.kernels.fwht_tune --measure \
-    --sizes <N1>,<N2> --set radix=16 --set unroll=8
+    --sizes 64,256,1024 --set radix=16 --set unroll=8
+
+# 给区间随机抽 5 个 N
+python3 -m scratchv.backend.kernels.fwht_tune --measure \
+    --size-range 64:2048 --count 5
 
 # 只测某几个尺寸（调试更快）
-python3 -m scratchv.backend.kernels.fwht_tune --measure --sizes <N1>,<N2>
+python3 -m scratchv.backend.kernels.fwht_tune --measure --sizes 64,256
 
-# 扫主参数（--sizes 必填）
+# 看每个代码段的指令数、缓存未命中和 cost（需要插件和 llvm-objdump，较慢）
+python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
+    --sizes 256,1024 --top 8
+
+# 把每条指令的执行次数标回 .s（自动开 --profile，一次一个尺寸）
+python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
+    --annotate ~/fwht_profiled_n1024.s
+
+# 扫主参数
 python3 -m scratchv.backend.kernels.fwht_tune \
-    --sizes <N1>,<N2> \
+    --sizes 64,256,1024 \
     --sweep radix=4,8,16 --sweep unroll=4,8,16 --sweep block_unroll=1,2
 
-# 扫代码/数据落点（--sizes 必填）
+# 扫代码/数据落点
 python3 -m scratchv.backend.kernels.fwht_tune \
-    --sizes <N1>,<N2> \
+    --sizes 64,256,1024 \
     --set radix=16 --set unroll=8 \
     --sweep code_pad=0,16,32,48,64,80,96,112
 
-# 把扫描结果存下来，事后对比（--sizes 必填）
+# 把扫描结果存下来，事后对比
 python3 -m scratchv.backend.kernels.fwht_tune \
-    --sizes <N1>,<N2> \
+    --sizes 64,256,1024 \
     --sweep radix=8,16 --sweep unroll=8,16 --json /tmp/sweep.json
 ```
 
