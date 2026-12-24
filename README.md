@@ -2,7 +2,7 @@
 
 **从 ONNX 到 RISC-V 机器码 —— 一个可读、可跑、可验证的 AI 编译器。**
 
-[![Python](https://img.shields.io/badge/python-3.12+-blue)](https://python.org)
+[![Python](https://img.shields.io/badge/python-3.8+-blue)](https://python.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/ScratchV-Compiler/ScratchV/actions/workflows/ci.yml/badge.svg)](https://github.com/ScratchV-Compiler/ScratchV/actions)
 
@@ -44,6 +44,8 @@ python -m pip install -e .
 make test        # 运行 tests/ 单元测试
 make bench-cnn   # 编译 models/graph/cnn.onnx，打印各算子动态指令估算
 ```
+
+基础包支持 Python 3.8+；大模型部署的固定复现环境是 Ubuntu 24.04 / Python 3.12（见 [Linux 复现约定](docs/llm-deploy-v1.0/LINUX_REPRODUCTION.md)）。
 
 其他常用命令：
 

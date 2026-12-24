@@ -9,7 +9,7 @@ PY ?= python3
 
 .PHONY: quick-start install test test-peephole ci-peephole bench-peephole bench bench-topic06 bench-cnn bench-ir-verifier clean lint docs
 
-# ── Beginner quick-start ─────────────────────────────────────────────────────
+# ── Quick start ──────────────────────────────────────────────────────────────
 
 quick-start:
 	@echo "╔══════════════════════════════════════════╗"
@@ -26,17 +26,13 @@ quick-start:
 	@echo "║  3. 运行测试 (确认环境正确)              ║"
 	@echo "║     make test                            ║"
 	@echo "║                                          ║"
-	@echo "║  4. 编译你的第一个 AI 模型               ║"
+	@echo "║  4. 编译 CNN 模型                        ║"
 	@echo "║     make bench-cnn                       ║"
 	@echo "║                                          ║"
-	@echo "║  5. 打开交互式课程 (浏览器)              ║"
-	@echo "║     make docs                            ║"
-	@echo "║     xdg-open docs/topics/html/index.html ║"
-	@echo "║                                          ║"
-	@echo "║  📖 详细教程: docs/guide/ (00~04)        ║"
+	@echo "║  📖 文档入口: README.md / docs/INDEX.md  ║"
 	@echo "╚══════════════════════════════════════════╝"
 
-# ── Course site (generated, not committed) ────────────────────────────────
+# ── Legacy topic HTML site (generated, not committed) ────────────────────────
 
 docs:
 	$(PY) scripts/build_docs_html.py
