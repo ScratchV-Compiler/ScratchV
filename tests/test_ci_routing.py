@@ -331,8 +331,8 @@ def test_summary_cli_returns_success_only_for_complete_result():
 
 
 @pytest.mark.parametrize("path", [
-    "scripts/run_inference.py", "scripts/deploy_w5.sh", "scripts/check_w5_ci.py",
-    "deployment/w5/Dockerfile", "probes/w5_generation/references.json",
+    "scripts/run_inference.py", "scripts/deploy_llm_container.sh", "scripts/check_w5_ci.py",
+    "docker/llm-deploy/Dockerfile", "probes/w5_generation/references.json",
     "tests/test_generation.py", "tests/test_conversation.py", "tests/test_qemu_generation.py",
     "tests/test_w5_ci.py", "tests/test_riscv_mean_policy.py", "tests/test_riscv_nonlinear_policy.py",
 ])

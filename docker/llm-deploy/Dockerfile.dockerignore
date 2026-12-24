@@ -18,9 +18,9 @@
 !probes/**/
 !probes/**/*.py
 !probes/**/*.json
-!deployment/
-!deployment/w5/
-!deployment/w5/Dockerfile
+!docker/
+!docker/llm-deploy/
+!docker/llm-deploy/Dockerfile
 **/__pycache__/
 **/*.pyc
 probes/**/out/

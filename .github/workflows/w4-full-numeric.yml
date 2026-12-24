@@ -509,7 +509,7 @@ jobs:
         timeout-minutes: 25
         run: |
           set -euo pipefail
-          docker build --file deployment/w5/Dockerfile \
+          docker build --file docker/llm-deploy/Dockerfile \
             --build-arg BASE_IMAGE=ubuntu:24.04 --tag "$SCRATCHV_W5_IMAGE" .
           docker image inspect "$SCRATCHV_W5_IMAGE" > output/w5-ci/container-image.json
           docker run --rm --entrypoint python "$SCRATCHV_W5_IMAGE" -m pip freeze \
@@ -587,7 +587,7 @@ jobs:
           set +e
           timeout --signal=INT --kill-after=30s 280m \
             /usr/bin/time -v -o output/w5-ci/process-time.txt \
-            bash scripts/deploy_w5.sh \
+            bash scripts/deploy_llm_container.sh \
               --model /assets/onnx/model.onnx --tokenizer-dir /assets/tokenizer \
               --reference-suite --verify-onnx /assets/onnx/model.onnx \
               --harts 4 --matmul-policy blocked_fma --matmul-tile 2x4 \

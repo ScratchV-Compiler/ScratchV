@@ -633,7 +633,7 @@ def test_w5_manual_job_reuses_deployment_and_preserves_bounded_full_scope():
     job = workflow()["jobs"]["w5-generation"]
     assert job["needs"] == "unit"
     run = step("Run the frozen W5 suite through the deployment script")
-    assert "bash scripts/deploy_w5.sh" in run["run"] and "--reference-suite" in run["run"]
+    assert "bash scripts/deploy_llm_container.sh" in run["run"] and "--reference-suite" in run["run"]
     assert "--model /assets/onnx/model.onnx" in run["run"]
     assert "--verify-onnx /assets/onnx/model.onnx" in run["run"]
     for flag in ("--harts 4", "--matmul-policy blocked_fma", "--matmul-tile 2x4",
@@ -688,7 +688,7 @@ def test_w5_deployment_pipeline_preserves_actual_exit(bash, tmp_path, exit_code,
     else:
         assert (output / "runner.log").read_text() == "generation stdout\ngeneration stderr\n"
     args = capture.read_text().splitlines()
-    assert "scripts/deploy_w5.sh" in args and "--reference-suite" in args
+    assert "scripts/deploy_llm_container.sh" in args and "--reference-suite" in args
     assert args[args.index("--total-timeout") + 1] == "16500"
 
 

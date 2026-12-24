@@ -72,7 +72,7 @@ if [[ "$assets" == *","* || "$output" == *","* ]]; then
 fi
 
 run_engine_stage build \
-    --file "$repo_root/deployment/w5/Dockerfile" \
+    --file "$repo_root/docker/llm-deploy/Dockerfile" \
     --build-arg "BASE_IMAGE=$base_image" \
     --tag "$image" "$repo_root"
 

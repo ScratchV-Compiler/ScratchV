@@ -194,7 +194,7 @@ def test_external_signals_reap_guest_and_reuse_build(tmp_path, docker_assets, ha
         log = (tmp_path / f"{name}.log").open("w", encoding="utf-8")
         try:
             return subprocess.Popen(
-                ["bash", str(ROOT / "scripts/deploy_w5.sh"), *source, *common, *selection,
+                ["bash", str(ROOT / "scripts/deploy_llm_container.sh"), *source, *common, *selection,
                  "--output-dir", f"/output/{name}"],
                 cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
             )

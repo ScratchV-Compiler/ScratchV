@@ -133,7 +133,7 @@ git lfs version
 
 ## 6. W5 容器准备与独立复现
 
-入口为 [部署脚本](../../scripts/deploy_w5.sh)和 [Dockerfile](../../deployment/w5/Dockerfile)。需要已安装并可访问的 Docker Engine/Buildx；部署脚本会检查引擎和资产、构建镜像，再启动生成，不负责安装引擎或下载模型，也不更改 WSL 配置。
+入口为 [部署脚本](../../scripts/deploy_llm_container.sh)和 [Dockerfile](../../docker/llm-deploy/Dockerfile)。需要已安装并可访问的 Docker Engine/Buildx；部署脚本会检查引擎和资产、构建镜像，再启动生成，不负责安装引擎或下载模型，也不更改 WSL 配置。
 
 **镜像、挂载与路径。** 容器只打包运行所需源码和依赖，资产只读挂载到 `/assets`，构建及报告
 写入 `/output`，以调用者 UID/GID 运行。默认镜像 `scratchv-w5:local`、基础镜像
@@ -239,7 +239,7 @@ printf 'Run output: %s\n' "$SCRATCHV_W5_OUTPUT"
 基础镜像和构建参数不变，不使用作者构建好的镜像。
 
 ```bash
-docker build --file deployment/w5/Dockerfile \
+docker build --file docker/llm-deploy/Dockerfile \
   --build-arg "BASE_IMAGE=$SCRATCHV_W5_BASE_IMAGE" \
   --tag "$SCRATCHV_W5_IMAGE" . \
   2>&1 | tee "$SCRATCHV_W5_OUTPUT/image-build.log"
@@ -328,7 +328,7 @@ date -u +%FT%TZ > "$SCRATCHV_W5_OUTPUT/generation-start-utc.txt"
 set +e
 timeout --signal=INT --kill-after=30s 280m \
   /usr/bin/time -v -o "$SCRATCHV_W5_OUTPUT/process-time.txt" \
-  bash scripts/deploy_w5.sh \
+  bash scripts/deploy_llm_container.sh \
     --model /assets/onnx/model.onnx --tokenizer-dir /assets/tokenizer \
     --reference-suite --verify-onnx /assets/onnx/model.onnx \
     --harts 4 --matmul-policy blocked_fma --matmul-tile 2x4 \

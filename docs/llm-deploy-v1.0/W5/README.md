@@ -160,7 +160,7 @@ W5 将 W4 的单次 QEMU 前向接成文本生成：本机 Python 准备输入�
 QEMU 中的 RISC-V 程序执行模型。支持原始文本补全、三条固定参考用例及
 [官方模板多轮文本](../../../scratchv/llm/runtime/conversation.py)；
 [命令行入口](../../../scripts/run_inference.py)、
-[部署脚本](../../../scripts/deploy_w5.sh)与[Dockerfile](../../../deployment/w5/Dockerfile)
+[部署脚本](../../../scripts/deploy_llm_container.sh)与[Dockerfile](../../../docker/llm-deploy/Dockerfile)
 使用同一条生成流程。
 
 <a id="maintainer-overview"></a>

@@ -127,7 +127,7 @@ ScratchV/
 ├── scratchv_dag/              早期 SelectionDAG 基础设施
 ├── docs/                      INDEX.md、CI.md、项目地图.md；guide/、topics/、llm-deploy-v1.0/、llm-deploy-v2.0/、cnn-deploy-v1.0/、reference/、promo/、archive/
 ├── benchmarks/ examples/ probes/ scripts/ tests/   基准、示例、探测、工具脚本与测试（tests/ 下含 llm-deploy/、topic06/、fixtures/、stress/）
-├── assets/ deployment/ requirements/ LICENSES/     模型资产（Git LFS）、容器部署、依赖清单、第三方许可
+├── assets/ docker/ requirements/ LICENSES/        模型资产（Git LFS）、Docker 部署、依赖清单、第三方许可
 ├── models/                    CNN 测试模型
 ├── benchmark_reports/         性能基线与历史报告
 ├── .github/                   CI workflows 与 AI code review
