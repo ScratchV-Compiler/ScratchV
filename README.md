@@ -114,17 +114,26 @@ RV64GC / LP64D ELF ──► qemu-system-riscv64 virt 裸机（常驻会话 / KV
 
 ```
 ScratchV/
-├── scratchv/              第一期编译器核心与共享底座
-│   ├── frontend/ ir/ optimizer/ analysis/ verification/ simulator/ standalone/ ci/
-│   ├── backend/           原生 RV32 后端、LLVM IR
-│   ├── llm/               第 1.5 期：大模型部署（codegen/ Tensor-C，runtime/ 运行时）
-│   └── cup/               ScratchV 杯：内核生成、调优与 QEMU 统计
-├── scratchv_dag/          早期 SelectionDAG 基础设施
-├── docs/                  文档入口、阶段文档、课题与参考材料
-├── benchmarks/ tests/ scripts/ probes/   基准、测试、脚本与探测
-├── assets/ deployment/    固定模型资产（Qwen3-0.6B，Git LFS）与容器部署文件
-└── models/                CNN 测试模型
+├── scratchv/                  编译器核心（第一期）与按阶段拆出的子包
+│   ├── frontend/ ir/ optimizer/ analysis/ verification/   解析、共享 IR、优化 pass、CFG/IR 验证、数值验证
+│   ├── backend/               原生 RV32 后端、LLVM IR（不含大模型与比赛代码）
+│   ├── llm/                   第 1.5 期：大模型部署（codegen/ Tensor-C，runtime/ QEMU 会话与生成循环）
+│   ├── cup/                   ScratchV 杯：内核生成、调优与 QEMU 统计（含 tuning/ 与插件）
+│   ├── simulator/ standalone/ ci/     TinyFive、独立编译探索、CI 与仪表盘
+│   ├── codegen/ memory/ utils/        旧导入兼容 shim 与小工具
+│   └── compiler.py main.py pass_manager.py pass_interface.py assembly_passes.py
+├── scratchv_dag/              早期 SelectionDAG 基础设施
+├── docs/                      guide/、topics/、llm-deploy-v1.0/、llm-deploy-v2.0/、cnn-deploy-v1.0/、reference/、promo/、archive/
+├── benchmarks/ examples/ probes/ scripts/ tests/   基准、示例、探测、工具脚本与测试（含 tests/llm-deploy）
+├── assets/ deployment/ requirements/ LICENSES/     模型资产（Git LFS）、容器部署、依赖清单、第三方许可
+├── memory/                    工程记忆（memory.md）
+├── models/                    CNN 测试模型
+├── benchmark_reports/         性能基线与历史报告
+├── .github/                   CI workflows 与 AI code review
+└── Makefile pyproject.toml setup.py ci_models.json CHANGELOG.md …   构建与项目配置
 ```
+
+`output/`、`.venv/`、`__pycache__/` 等是本地生成或缓存目录，不入库。
 
 | 文档 | 内容 |
 |---|---|

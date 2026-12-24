@@ -13,7 +13,7 @@ from onnx import TensorProto as T, helper, numpy_helper
 import pytest
 
 from probes.w1_qwen3_export import run as probe
-import export_qwen3_onnx as exporter
+from scripts import export_qwen3_onnx as exporter
 
 
 @pytest.fixture
@@ -202,10 +202,10 @@ def test_cli_writes_fresh_failure_or_success_report(artifact, tmp_path, monkeypa
     assert status == (0 if fault is None else 1)
     assert report["passed"] is (fault is None)
     fingerprints = report["source_fingerprints"]
-    assert set(fingerprints) == {"probes/w1_qwen3_export/run.py", "export_qwen3_onnx.py",
+    assert set(fingerprints) == {"probes/w1_qwen3_export/run.py", "scripts/export_qwen3_onnx.py",
                                  "probes/w1_qwen3_export/manifest.json"}
     assert all(len(row["sha256"]) == 64 for row in fingerprints.values())
-    assert fingerprints["export_qwen3_onnx.py"]["sha256"] in (output / "report.md").read_text(encoding="utf-8")
+    assert fingerprints["scripts/export_qwen3_onnx.py"]["sha256"] in (output / "report.md").read_text(encoding="utf-8")
     if fault:
         assert "error" in report
     else:
@@ -340,8 +340,8 @@ def test_source_fingerprints_report_missing_sources_honestly(tmp_path, monkeypat
 
 def test_export_mode_runs_existing_script_and_checks_fresh_verification(tmp_path, monkeypatch):
     root = tmp_path / "root"
-    root.mkdir()
-    (root / "export_qwen3_onnx.py").write_text("# existing exporter", encoding="utf-8")
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts/export_qwen3_onnx.py").write_text("# existing exporter", encoding="utf-8")
     source, model, report = (tmp_path / name for name in ("source", "model", "report"))
     source.mkdir(); report.mkdir()
     (source / "model.safetensors").write_bytes(b"pinned checkpoint")
@@ -361,7 +361,7 @@ def test_export_mode_runs_existing_script_and_checks_fresh_verification(tmp_path
     args = probe.argparse.Namespace(source_dir=source, model_dir=model, output_dir=report, threads=2)
     result = probe.export_model(args)
     assert result["passed"] is True and len(calls) == 1
-    assert str(root / "export_qwen3_onnx.py") in calls[0]
+    assert str(root / "scripts/export_qwen3_onnx.py") in calls[0]
     with pytest.raises(ValueError, match="empty"):
         probe.export_model(args)
 

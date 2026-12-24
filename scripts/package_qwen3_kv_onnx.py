@@ -16,7 +16,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from export_qwen3_onnx import external_tensors, sha256
+from scripts.export_qwen3_onnx import external_tensors, sha256
 
 SHARD_BYTES = 1024**3
 CHUNK_BYTES = 8*1024**2

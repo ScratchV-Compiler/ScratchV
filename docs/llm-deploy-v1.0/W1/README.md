@@ -165,7 +165,7 @@ python -X utf8 -B probes/w1_qwen3_export/run.py --mode verify --model-dir output
 python -X utf8 -B probes/w1_qwen3_export/run.py --mode export --source-dir output/qwen3-official-snapshot --model-dir output/w1-repro-reexported-model --output-dir output/w1-repro-full-export --threads 2
 ```
 
-`--source-dir` 必须替换为已经准备好的固定snapshot目录，入口不把任意目录/版本视为官方基准；模型目标目录必须为空，报告在模型目录之外。此模式调用仓库 `export_qwen3_onnx.py`，检查来源与新产物，并运行PyTorch/ORT有效位置比较。该既有导出验证使用 `atol=rtol=1e-4`，与小模型IR/QEMU严格1e-5门槛分开；padding全张量比较结果单列，不能隐藏失败。
+`--source-dir` 必须替换为已经准备好的固定snapshot目录，入口不把任意目录/版本视为官方基准；模型目标目录必须为空，报告在模型目录之外。此模式调用仓库 `scripts/export_qwen3_onnx.py`，检查来源与新产物，并运行PyTorch/ORT有效位置比较。该既有导出验证使用 `atol=rtol=1e-4`，与小模型IR/QEMU严格1e-5门槛分开；padding全张量比较结果单列，不能隐藏失败。
 
 ### 4.4 阅读完整模型报告
 

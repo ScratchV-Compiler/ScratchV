@@ -8,7 +8,7 @@ import onnxruntime as ort
 import pytest
 
 from scripts.package_qwen3_kv_onnx import package
-from export_qwen3_onnx import external_tensors, sha256
+from scripts.export_qwen3_onnx import external_tensors, sha256
 
 
 @pytest.fixture

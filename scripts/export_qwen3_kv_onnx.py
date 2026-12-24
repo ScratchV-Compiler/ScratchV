@@ -28,7 +28,7 @@ def load_model(model_dir=None, seed=0):
     if mismatches:
         raise RuntimeError(f"Use the pinned export environment; mismatches: {mismatches}")
     if model_dir is not None:
-        from export_qwen3_onnx import CHECKPOINT_SHA256, sha256
+        from scripts.export_qwen3_onnx import CHECKPOINT_SHA256, sha256
         if sha256(Path(model_dir) / 'model.safetensors') != CHECKPOINT_SHA256:
             raise ValueError('Full checkpoint differs from the pinned Qwen3 revision')
         model = Qwen3ForCausalLM.from_pretrained(
