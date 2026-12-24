@@ -1,5 +1,7 @@
 # 把 cnn.onnx 接入 ScratchV 的 RV32IMF 编译链的计划
 
+> **归属与状态（2026-12-24 标注）**：独立 CNN 部署计划，不属于“第一期 / 第 1.5 期 / ScratchV 杯 / 第二期”四个阶段；记录的是 RV32IMF 原生链路方案，不要与大模型 Tensor-C→RV64GC 路线混淆。项目总览见 [项目地图](../项目地图.md)。
+
 **版本**：v1.0  
 **编译链**：ONNX → ONNXParser → ScratchV 内部表示 → 优化 → InstructionSelector → RegisterAllocator → AsmEmitter → assemble_to_binary → RV32IMF 二进制  
 **运行方式**：用 `qemu-riscv32` 运行生成的二进制  

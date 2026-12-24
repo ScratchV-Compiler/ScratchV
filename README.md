@@ -1,146 +1,124 @@
 # ⚡ ScratchV
 
-**从 ONNX 到 RISC-V 机器码 — 一个你完全看得懂的 AI 编译器。**
+**把 AI 模型编译成 RISC-V 指令的编译器 —— 从 ONNX 到能在模拟器里跑出结果的机器码。**
 
 [![Python](https://img.shields.io/badge/python-3.12+-blue)](https://python.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/ScratchV-Compiler/ScratchV/actions/workflows/ci.yml/badge.svg)](https://github.com/ScratchV-Compiler/ScratchV/actions)
-[![Docs](https://img.shields.io/badge/docs-课程站点-blue)](https://scratchv-compiler.github.io/ScratchV/docs/)
-[![Poster](https://img.shields.io/badge/📢-项目海报-orange)](https://scratchv-compiler.github.io/ScratchV/ScratchV.html)
 
----
+ScratchV 是一个用 Python 写的教学与实验型 AI 编译器。从模型解析、中间表示、优化到 RISC-V 代码生成，链路里的每一步都能在仓库里找到实现，也能在模拟器上跑起来、验证数值、统计指令和缓存代价。
 
-> 📢 **[查看项目海报](https://scratchv-compiler.github.io/ScratchV/ScratchV.html)** — 了解项目招募信息、3个月学习路线、课题精选
+现在仓库里能直接用的是三条线：
 
-## 🚀 我是新手，从哪开始？
+- **大模型部署**：Qwen3-0.6B（FP32）经共享 IR 生成 Tensor-C（C11）代码，再由 Zig/clang 编成 RV64GC/LP64D ELF，在 QEMU virt 裸机上完成 Prefill/Decode 文本生成；支持 KV cache、常驻 QEMU 会话、短 Prefill、LM Head 分块等。
+- **CNN / DSL 原生路径**：ONNX CNN 或 `.dsl` 程序走 ScratchV 自己的 IR、优化 pass 和 RV32 后端（Q16.16 定点），配有 TinyFive 仿真和指令/缓存统计。
+- **内核调优**：ScratchV 杯的 fwht、conv2d、spgemm 内核生成器，以及 QEMU 缓存插件、逐段统计等测量工具。
 
-```
-1. 克隆代码     git clone https://github.com/ScratchV-Compiler/ScratchV.git
-2. 安装依赖     cd ScratchV && pip install -e .
-3. 打开课程     make docs && xdg-open docs/topics/html/index.html
-```
+> 第二期「大模型部署优化专题」（RVV 算子优化 + W8A8/KV8 量化）计划 2027-01 开始，目前是规划文档，尚无实现，见 [第二期说明](docs/llm-deploy-v2.0/README.md)。
 
-或者一步步来：
+## 能跑什么
 
-| 步骤 | 看什么 | 时间 |
-|------|--------|------|
-| 🔧 搭环境 | [00-环境搭建指南](docs/guide/00-环境搭建指南.md) | 15 min |
-| 💡 理解概念 | [01-编译器概念入门](docs/guide/01-编译器概念入门.md) | 15 min |
-| 🏃 动手试试 | [02-快速上手教程](docs/guide/02-快速上手教程.md) | 30 min |
-| 📊 看懂数据 | [03-指标解读指南](docs/guide/03-指标解读指南.md) | 15 min |
-| 🐛 遇到问题 | [04-故障排除FAQ](docs/guide/04-故障排除FAQ.md) | 随时查 |
+| 目标 | 入口 | 运行前提 |
+|---|---|---|
+| 编译 CNN 模型并输出各算子指令估算 | `make bench-cnn` | `pip install -e .` |
+| 跑课题 06 的 DSL 正确性与 TinyFive 基准 | `make bench-topic06` | `pip install -e ".[topic06]"` |
+| 大模型部署（Qwen3-0.6B）数值验证与推理入口 | [W6 说明](docs/llm-deploy-v1.0/W6/README.md)、`scripts/run_inference.py` | Linux、Zig、QEMU、Git LFS 权重（见 [Linux 复现约定](docs/llm-deploy-v1.0/LINUX_REPRODUCTION.md)） |
+| 大模型部署测试集 | `python -m pytest tests/llm-deploy` | `pip install -e ".[llm-deploy]"` |
+| 比赛内核测量 | `python3 -m scratchv.backend.kernels.fwht_tune --measure --sizes 64,256,1024` | clang、qemu-riscv32、gcc（见 [kernels/USAGE.md](scratchv/backend/kernels/USAGE.md)） |
 
-> 🌐 **在线课程**: [在浏览器中学习](https://scratchv-compiler.github.io/ScratchV/docs/) — 带进度追踪、搜索、深色主题的交互式课程
-
----
-
-## ⚡ 快速命令
+## 快速开始
 
 ```bash
-make quick-start    # 打印新手引导
-make test           # 运行全部测试
-make bench-topic06  # 运行课题 06 TinyFive 性能测试套件
-make bench-cnn      # 编译 CNN 模型 + 性能估算
-make bench-ci       # 完整 CI 对比 (ScratchV vs LLVM)
-make bench-reports  # 生成 Dashboard + 优化历史
+git clone https://github.com/ScratchV-Compiler/ScratchV.git
+cd ScratchV
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install -e .
+make test
 ```
 
-### Program 的 NumPy 解释器
+常用命令：
 
 ```bash
-python -m examples.run_ir_interpreter --case matmul_add_softmax
-python -m benchmarks.bench_ir_interpreter --warmup 1 --repeats 3
+make test            # tests/ 单元测试（不含 tests/llm-deploy）
+make bench-cnn       # CNN 编译与指令估算
+make bench-topic06   # 课题 06 DSL 正确性与 TinyFive 基准
+make bench-ci        # LLVM vs ScratchV 对比与仪表盘
+make bench-reports   # 仪表盘与优化历史页面
+make docs            # 生成 docs/topics/html 静态页面（早期课程站点存档）
 ```
 
-接口、支持的操作和测试命令见 [IR 解释器使用说明](docs/llm-deploy-v1.0/W1/IR解释器-使用说明.md)。
+大模型部署另外安装依赖：
 
----
+```bash
+python -m pip install -e ".[llm-deploy]"
+python -m pytest tests/llm-deploy
+```
 
-## 📂 项目结构（核心目录）
+## 编译流程
+
+```
+ONNX / DSL
+   │  前端解析（scratchv/frontend/）
+   ▼
+ScratchV IR（SSA，scratchv/ir/）──► 优化 pass（scratchv/optimizer/）
+   │
+   ├─► 原生后端：指令选择 → 寄存器分配 → 汇编/二进制   （RV32IM / RV32IMF，CNN、DSL）
+   │
+   ├─► LLVM IR 路径                                    （CNN 对比）
+   │
+   └─► Tensor-C（C11）──► Zig/clang（LLVM）──► RV64GC ELF ──► QEMU virt（Qwen3-0.6B）
+```
+
+需要说明的一点：大模型路径里，ScratchV 负责生成 C 代码，最终的指令选择、寄存器分配和机器码由 Zig/clang（LLVM）完成，不经过 `scratchv/backend/instruction_select.py` 那套自有 RV32 后端；原生后端用于 CNN/DSL 路径。
+
+## 目录结构
 
 ```
 ScratchV/
-├── scratchv/             ← 编译器源码
-│   ├── frontend/         ← ONNX 解析 / DSL 解析
-│   ├── ir/               ← 中间表示 (三地址码 SSA)
-│   ├── optimizer/        ← 5 个优化 pass
-│   ├── backend/          ← RISC-V 代码生成 / LLVM 后端
-│   ├── standalone/       ← 零依赖独立编译器 + 仿真工具
-│   ├── ci/               ← CI 编排 + 性能仪表盘
-│   └── analysis/         ← CFG 构建 / IR 验证
-├── docs/                 ← 📚 完整文档体系
-│   ├── guide/            ← 新手入门 5 篇 (00~04)
-│   ├── topics/           ← 第一期 14 个课题，每个课题一个文件夹
-│   │                        （指引 / 设计 / 开发 / 报告 / 计划都在其中）
-│   ├── reference/        ← 架构 / 开发 / 规范等参考文档
-│   ├── promo/            ← 招募推广页
-│   ├── archive/          ← 归档的旧版文档
-│   └── topics/html/      ← 🌐 课程站点（make docs 生成，不入库）
-├── benchmarks/           ← 通用基准与课题 06 性能基线
-├── tests/                ← 单元测试及课题 06 的 23 个 DSL 用例
-├── scripts/              ← 工具脚本及课题 06 测试驱动
-└── models/               ← 测试用 ONNX 模型
+├── scratchv/              编译器与运行时
+│   ├── frontend/          DSL 与 ONNX 解析
+│   ├── ir/ optimizer/ analysis/ verification/   共享 IR、优化 pass、CFG/IR 验证、数值验证
+│   ├── backend/           原生 RV32 后端、LLVM IR、Tensor-C 代码生成；kernels/ 比赛内核与调优
+│   ├── runtime/           大模型运行时：QEMU 会话、KV cache、权重包、tokenizer、生成循环
+│   ├── simulator/ standalone/ ci/              TinyFive、独立编译探索、CI 与仪表盘
+│   └── pass_manager.py compiler.py pass_interface.py assembly_passes.py
+├── scratchv_dag/          早期 SelectionDAG 基础设施
+├── docs/                  文档：guide、topics（14 个课题）、llm-deploy-v1.0/v2.0、cnn-deploy-v1.0、reference、archive
+├── benchmarks/ tests/ scripts/ probes/         基准、测试、脚本与探测
+├── assets/ deployment/    固定模型资产（Qwen3-0.6B，Git LFS）与容器部署文件
+└── models/                CNN 测试模型
 ```
 
----
+## 文档
 
-## 📊 核心数据 (cnn.onnx)
+| 文档 | 内容 |
+|---|---|
+| [项目地图](docs/项目地图.md) | 仓库各条线对应的代码、测试、文档与状态 |
+| [文档导航](docs/INDEX.md) | 全部文档索引 |
+| [大模型部署准备（第 1.5 期）](docs/llm-deploy-v1.0/README.md) | W1–W6 设计、验证、实测记录与复现入口（历史阶段） |
+| [W6 性能优化说明](docs/llm-deploy-v1.0/W6/README.md) | 最新大模型优化结果与复现命令 |
+| [大模型部署优化专题（第二期）](docs/llm-deploy-v2.0/README.md) | RVV + W8A8/KV8 规划、K1 成本模型、课题划分（规划中） |
+| [kernels/USAGE.md](scratchv/backend/kernels/USAGE.md) | 比赛内核与调优框架 |
+| [ARCHITECTURE.md](docs/reference/ARCHITECTURE.md) | CNN/DSL 的 ONNX→RISC-V 双路径说明 |
+| [ARCHITECTURE_DESIGN.md](docs/reference/ARCHITECTURE_DESIGN.md) | 面向兼容并超越 LLVM 的架构设计 |
+| [课题索引](docs/topics/INDEX.md) | 第一期 14 个课题（已结束，文档归档） |
 
-| 指标 | LLVM (float32) | ScratchV (Q16.16) | 追赶进度 |
-|------|---------------|-------------------|---------|
-| 静态指令 | 1,102 | 749 | ✅ 0.68× |
-| 动态指令 | 18.5 亿 | 32.2 亿 | 🟡 1.74× |
-| 优化前 | — | 78.0 亿 | 已减 58.7% |
+> 历史性能数据存在多组口径（例如动态指令数有 32.2 亿与 77.7 亿两种说法），统一重测前仅作历史记录；说明见 [项目地图第 5 节](docs/项目地图.md) 与 [ARCHITECTURE_DESIGN.md 附录 C](docs/reference/ARCHITECTURE_DESIGN.md)。
 
-> 📈 实时数据: [性能仪表盘](https://scratchv-compiler.github.io/ScratchV/dashboard.html)
+## 发展历程
 
----
+- **第一期 · 多课题开源项目**：2026 年 5–6 月完成 14 个课题模块与课程文档，7–9 月课程实施，9 月 27 日结束；文档归档在 `docs/topics/`。
+- **第 1.5 期 · 大模型部署准备**：2026 年 9 月底至 12 月，Qwen3-0.6B 走通 W1–W6（IR 数值、QEMU 前向、文本生成、KV cache、性能优化），记录在 `docs/llm-deploy-v1.0/`。
+- **ScratchV 杯**：fwht、conv2d、spgemm 内核生成与 QEMU 调优工具，代码在 `scratchv/backend/kernels/`。
+- **第二期 · 大模型部署优化专题**：计划 2027 年 1 月开始，目标是 RVV 算子优化与 W8A8/KV8 量化；当前只有规划文档 `docs/llm-deploy-v2.0/`。
+- **CNN 接入 RV32IMF**：独立计划，不属于以上阶段。
 
-## 🗺️ 编译器管线
-
-```
-ONNX 模型 (.onnx)
-    │
-    ├─→ ScratchV 原生路径 (Q16.16 定点 → RV32IM 机器码)
-    │   ONNX解析 → MemoryPlan → CNNRISCVGenerator → .bin
-    │
-    └─→ LLVM 路径 (float32 → LLVM IR → RV64FD 汇编)
-        ONNX解析 → LLVMCNNGenerator → .ll → llc → .s
-```
-
----
-
-## 📚 全部文档
-
-| 入口 | 说明 |
-|------|------|
-| [📘 课程首页](https://scratchv-compiler.github.io/ScratchV/docs/index.html) | 交互式课程（推荐新手） |
-| [📖 文档导航](docs/INDEX.md) | 全部 Markdown 文档索引 |
-| [W5 功能、验证与性能数据](docs/llm-deploy-v1.0/W5/README.md#maintainer-overview) | 本次改动、完整生成实测、CI/benchmark 数据入口及未完成项 |
-| [推理性能可视化](docs/llm-deploy-v1.0/kv-cache-performance/README.md#查看推理性能图表) | 用已有的 JSON 报告生成离线网页，查看各阶段用时、生成速度和校验结果 |
-| [🏗️ 架构总览](docs/reference/ARCHITECTURE.md) | ONNX→RISC-V 双路径详解 |
-| [📊 性能仪表盘](https://scratchv-compiler.github.io/ScratchV/dashboard.html) | LLVM vs ScratchV 对比 |
-| [课题 06 测试套件](docs/topics/06-性能基准套件/06-性能测试套件使用说明.md) | TinyFive 正确性验证、Benchmark 与回归报告 |
-| [📢 项目海报](https://scratchv-compiler.github.io/ScratchV/ScratchV.html) | 招募信息 + 3个月学习路线 + 课题精选 |
-
----
-
-## 💬 加入社区
+## 社区与贡献
 
 **QQ 群：`1106852304`**
 
-有问题？想交流？欢迎加入 ScratchV 编译器学习群，一起讨论、一起成长。
+欢迎参与讨论、提交 issue 或 PR；参与方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
----
-
-## 🤝 贡献
-
-ScratchV 是零基础友好的教育项目。查看 [CONTRIBUTING.md](CONTRIBUTING.md) 了解如何参与。
-
-## 📄 许可
+## 许可
 
 MIT License — 详见 [LICENSE](LICENSE)
-
-## Topic 04 PassManager
-
-[设计文档与历史归档入口](docs/topics/04%20IR优化器/Topic04-PassManager-设计文档.md)：Pass 注册、开关、常量折叠管线及功能性 Pass。

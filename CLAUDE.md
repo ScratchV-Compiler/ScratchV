@@ -2,7 +2,7 @@
 
 ## 核心使命
 
-LLVM 是 baseline，ScratchV 编译优化**超越 LLVM**。当前差距: 动态指令数 4.2x (18.5亿 vs 77.7亿)。
+LLVM 是 baseline，ScratchV 编译优化**超越 LLVM**。当前差距: 旧数据口径存在冲突（`18.5 亿 vs 32.2 亿` 与 `18.5 亿 vs 77.7 亿`；后者常被读反，见 `docs/reference/ARCHITECTURE.md` 4.2 节与 `docs/reference/ARCHITECTURE_DESIGN.md` 附录 C）；统一重测前不要当作当前结论引用。
 
 ## AI Agent Harness 规则 (每次 session 必须遵守)
 
