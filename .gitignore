@@ -62,3 +62,6 @@ scratchv/cup/FWHT_UNROLL_PLAN.md
 
 # 本地 SQLite 遗留文件
 /platform.db
+
+# 本地工程记忆，不入库
+/memory/

@@ -126,7 +126,6 @@ ScratchV/
 ├── docs/                      guide/、topics/、llm-deploy-v1.0/、llm-deploy-v2.0/、cnn-deploy-v1.0/、reference/、promo/、archive/
 ├── benchmarks/ examples/ probes/ scripts/ tests/   基准、示例、探测、工具脚本与测试（含 tests/llm-deploy）
 ├── assets/ deployment/ requirements/ LICENSES/     模型资产（Git LFS）、容器部署、依赖清单、第三方许可
-├── memory/                    工程记忆（memory.md）
 ├── models/                    CNN 测试模型
 ├── benchmark_reports/         性能基线与历史报告
 ├── .github/                   CI workflows 与 AI code review
