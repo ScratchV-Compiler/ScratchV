@@ -56,20 +56,47 @@ python -m pytest tests/llm-deploy
 
 ## 编译流程
 
+`cnn.onnx` 和 Qwen3 走的是不同的路径，CNN 本身也有“独立路径”和“共享 IR 路径”两种实现。
+
+### CNN：`models/graph/cnn.onnx`
+
+1. **独立编译路径**（`make bench-cnn` 使用）：
+
 ```
-ONNX / DSL
-   │  前端解析（scratchv/frontend/）
+models/graph/cnn.onnx
+   │ scratchv/standalone/onnx_to_riscv_standalone.py（自带轻量 ONNX 解析）
    ▼
-ScratchV IR（SSA，scratchv/ir/）──► 优化 pass（scratchv/optimizer/）
-   │
-   ├─► 原生后端：指令选择 → 寄存器分配 → 汇编/二进制   （RV32IM / RV32IMF，CNN、DSL）
-   │
-   ├─► LLVM IR 路径                                    （CNN 对比）
-   │
-   └─► Tensor-C（C11）──► Zig/clang（LLVM）──► RV64GC ELF ──► QEMU virt（Qwen3-0.6B）
+MemoryPlan → CNNRISCVGenerator → RV32IM 机器码 / 汇编（Q16.16 定点，权重内联）
+
+对照：scratchv/standalone/onnx_to_llvm_standalone.py 复用同一解析结构，输出 LLVM IR
 ```
 
-需要说明的一点：大模型路径里，ScratchV 负责生成 C 代码（`scratchv/llm/codegen/`），最终的指令选择、寄存器分配和机器码由 Zig/clang（LLVM）完成，不经过 `scratchv/backend/instruction_select.py` 那套自有 RV32 后端；原生后端用于 CNN/DSL 路径。代码按阶段分包：第一期核心直接位于 `scratchv/`，第 1.5 期在 `scratchv/llm/`，ScratchV 杯在 `scratchv/cup/`。
+这条路径不经过 `scratchv/ir/`。
+
+2. **共享 IR 路径**（`CompilerDriver` / 测试与工具链使用）：
+
+```
+cnn.onnx → ONNXParser → ScratchV IR → 优化 pass → 原生 RV32 后端，或 LLVM IR 后端
+```
+
+### Qwen3-0.6B（大模型部署）
+
+```
+ONNX 计算图（Prefill / Decode）+ 外置权重或 KV 导出图（assets/qwen3-0.6b 等）
+   │ ONNXParser（scratchv/frontend/onnx_parser.py）
+   ▼
+共享 IR（静态 FP32 图，支持多输出）
+   │ TensorCCodegen（scratchv/llm/codegen/）
+   ▼
+C11 源码（model.c + guest.c + start.S + link.ld）
+   │ Zig / clang（LLVM 负责指令选择、寄存器分配与机器码）
+   ▼
+RV64GC / LP64D ELF ──► qemu-system-riscv64 virt 裸机（常驻会话 / KV cache）
+```
+
+大模型路径中 ScratchV 只负责生成 C 代码，不经过 `scratchv/backend/instruction_select.py` 那套自有 RV32 后端。DSL 程序（`.dsl`）走的是 `DSL 解析 → 共享 IR → 优化 → 原生 RV32 后端`。
+
+代码按阶段分包：第一期核心在 `scratchv/`，第 1.5 期大模型部署在 `scratchv/llm/`，ScratchV 杯在 `scratchv/cup/`。
 
 ## 目录结构
 
