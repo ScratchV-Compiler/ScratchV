@@ -120,18 +120,18 @@ ScratchV/
 │   ├── frontend/ ir/ optimizer/ analysis/ verification/   解析、共享 IR、优化 pass、CFG/IR 验证、数值验证
 │   ├── backend/               原生 RV32 后端、LLVM IR（不含大模型与比赛代码）
 │   ├── llm/                   第 1.5 期：大模型部署（codegen/ Tensor-C，runtime/ QEMU 会话与生成循环）
-│   ├── cup/                   ScratchV 杯：内核生成、调优与 QEMU 统计（含 tuning/ 与插件）
+│   ├── cup/                   ScratchV 杯：内核生成、调优与 QEMU 统计（bodies/、tuning/、插件）
 │   ├── simulator/ standalone/ ci/     TinyFive、独立编译探索、CI 与仪表盘
 │   ├── codegen/ memory/ utils/        旧导入兼容 shim 与小工具
-│   └── compiler.py main.py pass_manager.py pass_interface.py assembly_passes.py
+│   └── __init__.py __main__.py compiler.py main.py pass_manager.py pass_interface.py assembly_passes.py
 ├── scratchv_dag/              早期 SelectionDAG 基础设施
-├── docs/                      guide/、topics/、llm-deploy-v1.0/、llm-deploy-v2.0/、cnn-deploy-v1.0/、reference/、promo/、archive/
-├── benchmarks/ examples/ probes/ scripts/ tests/   基准、示例、探测、工具脚本与测试（含 tests/llm-deploy）
+├── docs/                      INDEX.md、CI.md、项目地图.md；guide/、topics/、llm-deploy-v1.0/、llm-deploy-v2.0/、cnn-deploy-v1.0/、reference/、promo/、archive/
+├── benchmarks/ examples/ probes/ scripts/ tests/   基准、示例、探测、工具脚本与测试（tests/ 下含 llm-deploy/、topic06/、fixtures/、stress/）
 ├── assets/ deployment/ requirements/ LICENSES/     模型资产（Git LFS）、容器部署、依赖清单、第三方许可
 ├── models/                    CNN 测试模型
 ├── benchmark_reports/         性能基线与历史报告
 ├── .github/                   CI workflows 与 AI code review
-└── Makefile pyproject.toml setup.py ci_models.json CHANGELOG.md …   构建与项目配置
+└── README.md Makefile pyproject.toml setup.py ci_models.json CONTRIBUTING.md CHANGELOG.md CLAUDE.md LICENSE THIRD_PARTY_NOTICES.txt .gitignore .gitattributes .pre-commit-config.yaml
 ```
 
 `output/`、`.venv/`、`__pycache__/` 等是本地生成或缓存目录，不入库。
@@ -139,7 +139,8 @@ ScratchV/
 | 文档 | 内容 |
 |---|---|
 | [项目地图](docs/项目地图.md) | 各阶段对应的代码、测试、文档、代码边界与状态 |
-| [文档导航](docs/INDEX.md) | 全部文档索引 |
+| [文档导航](docs/INDEX.md) | 全部文档索引（含归档提示） |
+| [CI 说明](docs/CI.md) | PR 门禁、Actions 报告与本地检查命令 |
 | [第 1.5 期 · 大模型部署准备](docs/llm-deploy-v1.0/README.md) | W1–W6 设计、验证、实测记录与复现入口（历史阶段） |
 | [第二期 · 大模型部署优化专题](docs/llm-deploy-v2.0/README.md) | RVV + W8A8/KV8 规划、K1 成本模型、课题划分（规划中） |
 | [cup/USAGE.md](scratchv/cup/USAGE.md) | 比赛内核与调优框架 |
