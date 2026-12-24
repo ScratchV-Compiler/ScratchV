@@ -20,10 +20,10 @@ from probes.w3_common import sha256_file
 from probes.w3_qwen3_full.cases import CASE_NAMES, input_cases
 from probes.w3_qwen3_full.worker import load_inputs
 from probes.w4_qwen3_full.run import compare_logits, write_reports
-from scratchv.backend.tensor_c_codegen import TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
 from scratchv.ir.types import DataType
-from scratchv.runtime.riscv_external import decode_completion
-from scratchv.runtime.riscv_tensor import pack_inputs
+from scratchv.llm.runtime.riscv_external import decode_completion
+from scratchv.llm.runtime.riscv_tensor import pack_inputs
 
 
 SHAPE = (1, 256, 151936)

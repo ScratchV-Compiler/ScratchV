@@ -1,7 +1,7 @@
 """Fixed W6 Q @ transpose(K) -> Softmax comparison on two runtime FP32 inputs."""
 from dataclasses import replace
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.types import DataType, OpCode
 
 

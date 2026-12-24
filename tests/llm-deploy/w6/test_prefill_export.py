@@ -7,9 +7,9 @@ import pytest
 import torch
 
 from scripts import export_qwen3_kv_onnx as exporter
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.frontend.onnx_parser import ONNXParser
-from scratchv.runtime.kv_cache import prepare_decode, prepare_prefill
+from scratchv.llm.runtime.kv_cache import prepare_decode, prepare_prefill
 
 
 ATOL = 1e-5

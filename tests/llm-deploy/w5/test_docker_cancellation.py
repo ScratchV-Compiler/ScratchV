@@ -210,7 +210,7 @@ def test_external_signals_reap_guest_and_reuse_build(tmp_path, docker_assets, ha
         evidence["baseline"] = baseline
         reuse = ["--reuse-build", "/output/baseline/executable.json"]
         auto = int(_docker("run", "--rm", "--entrypoint", "python", image, "-c",
-                          "from scratchv.runtime.riscv_harts import resolve_harts; "
+                          "from scratchv.llm.runtime.riscv_harts import resolve_harts; "
                           "print(resolve_harts('auto'))").stdout.strip())
         evidence["available_auto_harts"] = auto
         recovery_args = ["--harts", "auto"] if harts == 4 and auto == 4 else hart_args

@@ -140,7 +140,7 @@ def export_models(directory, *, model_dir=None, seed=0, mode=None, exporter=None
     import numpy as np
     import onnx
     import torch
-    from scratchv.runtime.kv_cache import KVCacheLayout, prepare_prefill, prepare_decode
+    from scratchv.llm.runtime.kv_cache import KVCacheLayout, prepare_prefill, prepare_decode
     directory = Path(directory).resolve()
     if mode not in (None, 'prefill', 'decode'):
         raise ValueError('mode must be prefill or decode')

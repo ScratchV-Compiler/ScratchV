@@ -34,7 +34,7 @@ from scratchv.analysis.ir_verifier import verify_ir
 from scratchv.compiler import CompilerConfig, CompilerDriver
 from scratchv.frontend.onnx_parser import ONNXParser
 from scratchv.pass_manager import create_optimization_pass_manager
-from scratchv.runtime.riscv_tensor import build_riscv_tensor, discover_toolchain, run_riscv_tensor
+from scratchv.llm.runtime.riscv_tensor import build_riscv_tensor, discover_toolchain, run_riscv_tensor
 from scratchv.verification.ir_interpreter import IRInterpreter
 
 QEMU_GROUPS = tuple((graph, level) for graph in ("normal", "diagnostic") for level in ("none", "all"))
@@ -104,7 +104,7 @@ def execution_evidence():
                ROOT / "scratchv/verification/numeric_metrics.py", ROOT / "probes/numeric_summary.py",
                *sorted((ROOT / "scratchv/analysis").glob("*.py")),
                *sorted((ROOT / "scratchv/optimizer").glob("*.py")),
-               ROOT / "scratchv/backend/tensor_c_codegen.py", ROOT / "scratchv/runtime/riscv_tensor.py"]
+               ROOT / "scratchv/llm/codegen/tensor_c_codegen.py", ROOT / "scratchv/llm/runtime/riscv_tensor.py"]
     return {
         "environment": {"scope": "Current RISC-V probe process, including its ORT and IR references",
                         "python": platform.python_version(), "executable": sys.executable,

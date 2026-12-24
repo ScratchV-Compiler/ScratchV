@@ -358,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if result.success:
         if driver.tensor_artifact is not None and driver.tensor_artifact.constant_storage == "external":
-            from scratchv.runtime.weight_bundle import write_weight_bundle
+            from scratchv.llm.runtime.weight_bundle import write_weight_bundle
             bundle_path = Path(result.output_path).with_suffix(".weights")
             try:
                 write_weight_bundle(driver.tensor_artifact.external_weights,

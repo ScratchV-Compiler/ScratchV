@@ -7,21 +7,21 @@
 用法::
 
     # fwht：显式给 N
-    python3 -m scratchv.backend.kernels.local_check \
+    python3 -m scratchv.cup.local_check \
         --problem fwht --asm fwht.s --sizes 64,256,1024
 
     # conv2d：显式给形状
-    python3 -m scratchv.backend.kernels.local_check \
+    python3 -m scratchv.cup.local_check \
         --problem conv2d --asm conv2d.s --shapes 1,8,8,4,8,3
 
     # spgemm：给区间随机抽 3 个形状
-    python3 -m scratchv.backend.kernels.local_check \
+    python3 -m scratchv.cup.local_check \
         --problem spgemm --asm spgemm.s \
         --shape-range M=8:24 --shape-range K=8:24 --shape-range N=8:32 \
         --shape-range nnzA=16:256 --shape-range nnzB=16:512 --count 3
 
     # 把输入/期望输出存成裸二进制
-    python3 -m scratchv.backend.kernels.local_check \
+    python3 -m scratchv.cup.local_check \
         --problem conv2d --asm conv2d.s --shapes 1,8,8,4,8,3 \
         --dump-dir /tmp/conv_data
 """
@@ -32,8 +32,8 @@ import json
 import os
 import random
 
-from scratchv.backend.kernels.tuning import Bench, FwhtCase
-from scratchv.backend.kernels.tuning.cases import (conv2d_random_cases,
+from scratchv.cup.tuning import Bench, FwhtCase
+from scratchv.cup.tuning.cases import (conv2d_random_cases,
                                                    fwht_random_cases,
                                                    parse_conv_shape,
                                                    parse_range,

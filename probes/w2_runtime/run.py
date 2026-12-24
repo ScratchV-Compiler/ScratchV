@@ -160,7 +160,7 @@ def tokenizer_metadata(adapter, fast, slow, directory):
 
 def input_cases(adapter, rows):
     import numpy as np
-    from scratchv.runtime.llm_inputs import prepare_inputs, greedy_next_token, generation_stop_reason
+    from scratchv.llm.runtime.llm_inputs import prepare_inputs, greedy_next_token, generation_stop_reason
     # Explicit loop oracle, independent of the vectorized production mask.
     for length in (1, 17, 255, 256):
         ids = [42] * length
@@ -204,7 +204,7 @@ def run_checks(args, report):
     report["files"] = verify_assets(args.tokenizer_dir)
     report["stage"] = "tokenizer"
     from transformers import AutoTokenizer
-    from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
+    from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
     adapter = Qwen3Tokenizer.from_directory(args.tokenizer_dir)
     fast = AutoTokenizer.from_pretrained(args.tokenizer_dir, use_fast=True, local_files_only=True,
                                         trust_remote_code=False)
@@ -325,8 +325,8 @@ def main(argv=None):
     try:
         report["source_sha256"] = {p: sha256(ROOT / p) for p in (
             "probes/w2_runtime/run.py", "probes/w2_runtime/corpus.json",
-            "probes/w1_qwen3_export/manifest.json", "scratchv/runtime/llm_inputs.py",
-            "scratchv/runtime/qwen3_tokenizer.py")}
+            "probes/w1_qwen3_export/manifest.json", "scratchv/llm/runtime/llm_inputs.py",
+            "scratchv/llm/runtime/qwen3_tokenizer.py")}
         report["checkout"] = checkout_evidence()
         run_checks(args, report)
     except Exception as exc:

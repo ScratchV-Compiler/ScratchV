@@ -19,7 +19,7 @@ import onnxruntime as ort
 
 from probes.w2_qwen3_small.diagnostics import tensor_diff
 from scratchv.compiler import CompilerConfig, CompilerDriver
-from scratchv.runtime.riscv_tensor import (
+from scratchv.llm.runtime.riscv_tensor import (
     build_riscv_tensor, discover_toolchain, run_riscv_tensor,
 )
 

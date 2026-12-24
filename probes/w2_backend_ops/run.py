@@ -33,7 +33,7 @@ from scratchv.analysis.ir_verifier import verify_ir
 from scratchv.compiler import CompilerConfig, CompilerDriver
 from scratchv.frontend.onnx_parser import ONNXParser
 from scratchv.pass_manager import create_optimization_pass_manager
-from scratchv.runtime.riscv_tensor import build_riscv_tensor, discover_toolchain, run_riscv_tensor
+from scratchv.llm.runtime.riscv_tensor import build_riscv_tensor, discover_toolchain, run_riscv_tensor
 from scratchv.verification.ir_interpreter import IRInterpreter
 
 ATOL = 1e-5
@@ -76,7 +76,7 @@ def evidence():
                ROOT / "scratchv/ir/builder.py", ROOT / "scratchv/pass_manager.py",
                ROOT / "scratchv/pass_interface.py", ROOT / "scratchv/verification/ir_interpreter.py",
                ROOT / "scratchv/verification/ir_numpy_ops.py",
-               ROOT / "scratchv/backend/tensor_c_codegen.py", ROOT / "scratchv/runtime/riscv_tensor.py",
+               ROOT / "scratchv/llm/codegen/tensor_c_codegen.py", ROOT / "scratchv/llm/runtime/riscv_tensor.py",
                *sorted((ROOT / "scratchv/analysis").glob("*.py")),
                *sorted((ROOT / "scratchv/optimizer").glob("*.py"))]
     return {"environment": {"python": platform.python_version(), "executable": sys.executable,

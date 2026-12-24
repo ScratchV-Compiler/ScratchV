@@ -24,7 +24,7 @@ ScratchV 是一个用 Python 写的教学与实验型 AI 编译器。从模型�
 | 跑课题 06 的 DSL 正确性与 TinyFive 基准 | `make bench-topic06` | `pip install -e ".[topic06]"` |
 | 大模型部署（Qwen3-0.6B）数值验证与推理入口 | [W6 说明](docs/llm-deploy-v1.0/W6/README.md)、`scripts/run_inference.py` | Linux、Zig、QEMU、Git LFS 权重（见 [Linux 复现约定](docs/llm-deploy-v1.0/LINUX_REPRODUCTION.md)） |
 | 大模型部署测试集 | `python -m pytest tests/llm-deploy` | `pip install -e ".[llm-deploy]"` |
-| 比赛内核测量 | `python3 -m scratchv.backend.kernels.fwht_tune --measure --sizes 64,256,1024` | clang、qemu-riscv32、gcc（见 [kernels/USAGE.md](scratchv/backend/kernels/USAGE.md)） |
+| 比赛内核测量 | `python3 -m scratchv.cup.fwht_tune --measure --sizes 64,256,1024` | clang、qemu-riscv32、gcc（见 [cup/USAGE.md](scratchv/cup/USAGE.md)） |
 
 ## 快速开始
 
@@ -69,17 +69,20 @@ ScratchV IR（SSA，scratchv/ir/）──► 优化 pass（scratchv/optimizer/�
    └─► Tensor-C（C11）──► Zig/clang（LLVM）──► RV64GC ELF ──► QEMU virt（Qwen3-0.6B）
 ```
 
-需要说明的一点：大模型路径里，ScratchV 负责生成 C 代码，最终的指令选择、寄存器分配和机器码由 Zig/clang（LLVM）完成，不经过 `scratchv/backend/instruction_select.py` 那套自有 RV32 后端；原生后端用于 CNN/DSL 路径。
+需要说明的一点：大模型路径里，ScratchV 负责生成 C 代码（`scratchv/llm/codegen/`），最终的指令选择、寄存器分配和机器码由 Zig/clang（LLVM）完成，不经过 `scratchv/backend/instruction_select.py` 那套自有 RV32 后端；原生后端用于 CNN/DSL 路径。代码按阶段分包：第一期核心直接位于 `scratchv/`，第 1.5 期在 `scratchv/llm/`，ScratchV 杯在 `scratchv/cup/`。
 
 ## 目录结构
 
 ```
 ScratchV/
-├── scratchv/              编译器与运行时
+├── scratchv/              编译器核心（第一期）与按阶段拆出的子包
 │   ├── frontend/          DSL 与 ONNX 解析
 │   ├── ir/ optimizer/ analysis/ verification/   共享 IR、优化 pass、CFG/IR 验证、数值验证
-│   ├── backend/           原生 RV32 后端、LLVM IR、Tensor-C 代码生成；kernels/ 比赛内核与调优
-│   ├── runtime/           大模型运行时：QEMU 会话、KV cache、权重包、tokenizer、生成循环
+│   ├── backend/           原生 RV32 后端、LLVM IR（不含大模型与比赛代码）
+│   ├── llm/               第 1.5 期：大模型部署
+│   │   ├── codegen/       Tensor-C 代码生成（tensor_c_*.py）
+│   │   └── runtime/       QEMU 会话、KV cache、权重包、tokenizer、生成循环
+│   ├── cup/               ScratchV 杯：内核生成与调优（含 tuning/ 与 QEMU 插件）
 │   ├── simulator/ standalone/ ci/              TinyFive、独立编译探索、CI 与仪表盘
 │   └── pass_manager.py compiler.py pass_interface.py assembly_passes.py
 ├── scratchv_dag/          早期 SelectionDAG 基础设施
@@ -98,7 +101,7 @@ ScratchV/
 | [大模型部署准备（第 1.5 期）](docs/llm-deploy-v1.0/README.md) | W1–W6 设计、验证、实测记录与复现入口（历史阶段） |
 | [W6 性能优化说明](docs/llm-deploy-v1.0/W6/README.md) | 最新大模型优化结果与复现命令 |
 | [大模型部署优化专题（第二期）](docs/llm-deploy-v2.0/README.md) | RVV + W8A8/KV8 规划、K1 成本模型、课题划分（规划中） |
-| [kernels/USAGE.md](scratchv/backend/kernels/USAGE.md) | 比赛内核与调优框架 |
+| [cup/USAGE.md](scratchv/cup/USAGE.md) | 比赛内核与调优框架 |
 | [ARCHITECTURE.md](docs/reference/ARCHITECTURE.md) | CNN/DSL 的 ONNX→RISC-V 双路径说明 |
 | [ARCHITECTURE_DESIGN.md](docs/reference/ARCHITECTURE_DESIGN.md) | 面向兼容并超越 LLVM 的架构设计 |
 | [课题索引](docs/topics/INDEX.md) | 第一期 14 个课题（已结束，文档归档） |
@@ -109,7 +112,7 @@ ScratchV/
 
 - **第一期 · 多课题开源项目**：2026 年 5–6 月完成 14 个课题模块与课程文档，7–9 月课程实施，9 月 27 日结束；文档归档在 `docs/topics/`。
 - **第 1.5 期 · 大模型部署准备**：2026 年 9 月底至 12 月，Qwen3-0.6B 走通 W1–W6（IR 数值、QEMU 前向、文本生成、KV cache、性能优化），记录在 `docs/llm-deploy-v1.0/`。
-- **ScratchV 杯**：fwht、conv2d、spgemm 内核生成与 QEMU 调优工具，代码在 `scratchv/backend/kernels/`。
+- **ScratchV 杯**：fwht、conv2d、spgemm 内核生成与 QEMU 调优工具，代码在 `scratchv/cup/`。
 - **第二期 · 大模型部署优化专题**：计划 2027 年 1 月开始，目标是 RVV 算子优化与 W8A8/KV8 量化；当前只有规划文档 `docs/llm-deploy-v2.0/`。
 - **CNN 接入 RV32IMF**：独立计划，不属于以上阶段。
 

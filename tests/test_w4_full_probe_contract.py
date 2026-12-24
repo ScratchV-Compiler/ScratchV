@@ -17,7 +17,7 @@ import pytest
 
 from probes import w3_common as common
 from probes.w4_qwen3_full import run
-from scratchv.runtime.weight_bundle import plan_guest_memory, write_weight_bundle
+from scratchv.llm.runtime.weight_bundle import plan_guest_memory, write_weight_bundle
 
 
 def _saved_executable(tmp_path, monkeypatch):
@@ -138,8 +138,8 @@ def test_serialization_failure_cannot_leave_previous_pass_views(tmp_path, bad_va
 
 def _mock_preflight_and_reuse(tmp_path, monkeypatch, previous_sources=None):
     import onnx
-    sources = {"scratchv/backend/tensor_c_codegen.py": "a" * 64,
-               "scratchv/runtime/riscv_external.py": "b" * 64}
+    sources = {"scratchv/llm/codegen/tensor_c_codegen.py": "a" * 64,
+               "scratchv/llm/runtime/riscv_external.py": "b" * 64}
     identity = {"model.onnx": {"sha256": "c" * 64}}
     previous = {"model_files": identity, "source_sha256": sources if previous_sources is None else previous_sources,
                 "matmul_policy": "sequential",
@@ -186,7 +186,7 @@ def test_missing_requested_case_never_passes_without_forward(tmp_path, monkeypat
     assert "case" in saved.get("error", "").lower()
 
 
-@pytest.mark.parametrize("previous_sources", [{}, {"scratchv/backend/tensor_c_codegen.py": "a" * 64}])
+@pytest.mark.parametrize("previous_sources", [{}, {"scratchv/llm/codegen/tensor_c_codegen.py": "a" * 64}])
 def test_reuse_requires_all_current_production_source_hashes(tmp_path, monkeypatch, previous_sources):
     arguments, output = _mock_preflight_and_reuse(tmp_path, monkeypatch, previous_sources)
     exit_code = run.main(arguments + ["--build-only"])
@@ -293,7 +293,7 @@ def test_final_source_recheck_controls_success_and_build_only(tmp_path, monkeypa
     arguments, output = _mock_preflight_and_reuse(tmp_path, monkeypatch)
     before = common.source_evidence()["source_sha256"]
     after = dict(before)
-    changed_name = "scratchv/backend/tensor_c_codegen.py"
+    changed_name = "scratchv/llm/codegen/tensor_c_codegen.py"
     if damage == "changed":
         after[changed_name] = "f" * 64
     elif damage == "missing":

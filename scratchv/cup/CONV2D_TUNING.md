@@ -21,13 +21,13 @@
 **只生成提交文件（仓库自带，任何机器可用）：**
 
 ```bash
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s
+python3 -m scratchv.cup --problem conv2d -o conv2d.s
 ```
 
 `conv2d.s` 就是提交文件，不需要任何测量环境。要换参数就加 `--set`：
 
 ```bash
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 ```
 
@@ -36,12 +36,12 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
 
 ```bash
 # 1) 定候选值：工具把这些值的组合逐个测一遍并排名
-python3 -m scratchv.backend.kernels.conv2d_tune \
+python3 -m scratchv.cup.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=1,2,4 --sweep c_unroll=1,2,4
 
 # 2) 按输出最后一行的「推荐配置」生成（这里以默认值为例）
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 ```
 
@@ -226,14 +226,14 @@ c 循环结束时，特征图游标正好前进一个像素（`Cin·4`），
 ### 4.1 只生成提交文件（不需要任何测量环境）
 
 ```bash
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s
+python3 -m scratchv.cup --problem conv2d -o conv2d.s
 ```
 
 默认参数通常够用，通常到这一步就够了。
 要换参数就在后面加 `--set`：
 
 ```bash
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 ```
 
@@ -245,7 +245,7 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
 
 ### 4.2 在本机测量
 
-脚本是 `scratchv/backend/kernels/conv2d_tune.py`，随仓库分发。
+脚本是 `scratchv/cup/conv2d_tune.py`，随仓库分发。
 它在本机完成全部步骤：按题目格式生成输入、算参考结果、编译、qemu 仿真、
 对答案、统计代价。需要 clang（RISC-V 目标）、qemu-riscv32 和 gcc；
 缓存插件第一次会由 `tuning/plugin/build.sh` 自动构建。
@@ -267,7 +267,7 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
 #### 第 1 步：量一遍默认配置
 
 ```bash
-python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+python3 -m scratchv.cup.conv2d_tune --measure \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5
 ```
 
@@ -276,7 +276,7 @@ python3 -m scratchv.backend.kernels.conv2d_tune --measure \
 #### 第 2 步：扫主参数（9 组参数）
 
 ```bash
-python3 -m scratchv.backend.kernels.conv2d_tune \
+python3 -m scratchv.cup.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=1,2,4 \
     --sweep c_unroll=1,2,4 \
@@ -308,7 +308,7 @@ python3 -m scratchv.backend.kernels.conv2d_tune \
 固定第 3 步选出的 `oc_block/c_unroll`，再扫：
 
 ```bash
-python3 -m scratchv.backend.kernels.conv2d_tune \
+python3 -m scratchv.cup.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --set oc_block=4 --set c_unroll=4 \
     --sweep code_pad=0,16,32,48,64,80,96,112 \
@@ -322,7 +322,7 @@ python3 -m scratchv.backend.kernels.conv2d_tune \
 #### 第 5 步：用选中的参数生成
 
 ```bash
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 # 如果第 4 步扫出了 pad/align，把对应的 --set 也加上
 ```
@@ -332,10 +332,10 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
 再生成两三组候选文件放着，按评测反馈选：
 
 ```bash
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b4_u4.s
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b4_u2.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d_b4_u4.s
+python3 -m scratchv.cup --problem conv2d -o conv2d_b4_u2.s \
     --set c_unroll=2
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d_b2_u4.s \
     --set oc_block=2
 ```
 
@@ -354,7 +354,7 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
    换文件的代价是另一头变慢，要按反馈取舍。
 2. **现场要临时生成**，用仓库自带的命令：
    ```bash
-   python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s --set ...
+   python3 -m scratchv.cup --problem conv2d -o conv2d.s --set ...
    ```
    不需要测量环境。
 
@@ -393,7 +393,7 @@ python3 -m scratchv.backend.kernels --problem conv2d -o conv2d_b2_u4.s \
 参数和形状定下来后，想知道剩下的指令和未命中落在哪个循环，加 `--profile`：
 
 ```bash
-python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+python3 -m scratchv.cup.conv2d_tune --measure --profile \
     --shapes 1,8,8,4,8,3 --top 8
 ```
 
@@ -436,7 +436,7 @@ conv2d 的乘加都在最内层 c 循环，所以「输入通道循环」通常�
 给一个形状）：
 
 ```bash
-python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+python3 -m scratchv.cup.conv2d_tune --shapes 1,8,8,4,8,3 \
     --annotate ~/conv2d_profiled.s
 ```
 
@@ -575,49 +575,49 @@ python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
 
 ```bash
 # 生成默认配置
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s
+python3 -m scratchv.cup --problem conv2d -o conv2d.s
 
 # 指定参数生成
-python3 -m scratchv.backend.kernels --problem conv2d -o conv2d.s \
+python3 -m scratchv.cup --problem conv2d -o conv2d.s \
     --set oc_block=4 --set c_unroll=4
 
 # 测一组参数（--shapes 逐组列出，或 --shape-range 随机抽）
-python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+python3 -m scratchv.cup.conv2d_tune --measure \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --set oc_block=4 --set c_unroll=4
 
 # 给每个维度区间，随机抽 5 组形状
-python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+python3 -m scratchv.cup.conv2d_tune --measure \
     --shape-range batch=1:2 --shape-range H=2:10 --shape-range W=2:10 \
     --shape-range Cin=2:32 --shape-range Cout=4:24 --shape-range K=3,5 \
     --count 5
 
 # 只测某几组形状（调试更快）
-python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+python3 -m scratchv.cup.conv2d_tune --measure \
     --shapes 1,8,8,4,8,3
 
 # 扫主参数
-python3 -m scratchv.backend.kernels.conv2d_tune \
+python3 -m scratchv.cup.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=1,2,4 --sweep c_unroll=1,2,4
 
 # 扫代码/数据落点
-python3 -m scratchv.backend.kernels.conv2d_tune \
+python3 -m scratchv.cup.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --set oc_block=4 --set c_unroll=4 \
     --sweep code_pad=0,16,32,48,64,80,96,112
 
 # 把扫描结果存下来，事后对比
-python3 -m scratchv.backend.kernels.conv2d_tune \
+python3 -m scratchv.cup.conv2d_tune \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5 \
     --sweep oc_block=2,4 --sweep c_unroll=2,4 --json /tmp/sweep.json
 
 # 看每段代码花了多少（只挑一个代表形状，比正常测量慢）
-python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+python3 -m scratchv.cup.conv2d_tune --measure --profile \
     --shapes 1,8,8,4,8,3 --top 8
 
 # 把执行次数和未命中标回 .s
-python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+python3 -m scratchv.cup.conv2d_tune --shapes 1,8,8,4,8,3 \
     --annotate ~/conv2d_profiled.s
 ```
 

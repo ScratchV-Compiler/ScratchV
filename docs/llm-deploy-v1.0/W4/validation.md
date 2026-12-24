@@ -152,10 +152,10 @@ QEMU 小图，必要时再用 `diagnostic --checkpoint layer_0.output`。检查�
 
 | 范围 | 实现 | 重点测试 |
 |---|---|---|
-| 权重身份和布局 | `scratchv/runtime/weight_bundle.py` | `tests/test_weight_bundle.py` |
-| 外置 ABI 与数学策略 | `scratchv/backend/tensor_c_codegen.py` | `test_tensor_c_external.py`、`test_w4_contract.py`、`test_w4_fma_cross_backend.py` |
-| 裸机运行、ELF 与进程清理 | `scratchv/runtime/riscv_external.py`、`riscv_tensor.py` | `test_riscv_external*.py`、`test_riscv_process_cleanup.py`、`test_w4_large_address.py` |
-| 分片与故障证据 | `scratchv/runtime/weight_transport.py` | `tests/test_riscv_weight_transport.py` |
+| 权重身份和布局 | `scratchv/llm/runtime/weight_bundle.py` | `tests/test_weight_bundle.py` |
+| 外置 ABI 与数学策略 | `scratchv/llm/codegen/tensor_c_codegen.py` | `test_tensor_c_external.py`、`test_w4_contract.py`、`test_w4_fma_cross_backend.py` |
+| 裸机运行、ELF 与进程清理 | `scratchv/llm/runtime/riscv_external.py`、`riscv_tensor.py` | `test_riscv_external*.py`、`test_riscv_process_cleanup.py`、`test_w4_large_address.py` |
+| 分片与故障证据 | `scratchv/llm/runtime/weight_transport.py` | `tests/test_riscv_weight_transport.py` |
 | 完整探测、诊断与 audit | `probes/w4_qwen3_full/` | `test_w4_full_probe*.py`、`test_w4_diagnostic.py`、`test_w4_audit*.py`、`test_w4_host_diagnostic.py` |
 | CI 条件及失败关闭 | `.github/workflows/w4-*.yml` | `tests/test_w4_workflows.py` |
 

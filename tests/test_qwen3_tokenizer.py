@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("tokenizers")
 from tokenizers import AddedToken, Tokenizer, decoders, models, normalizers, pre_tokenizers, processors
 
-from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
+from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
 
 
 @pytest.fixture

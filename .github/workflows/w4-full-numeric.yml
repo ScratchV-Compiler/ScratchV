@@ -335,7 +335,7 @@ jobs:
           sources = report.get("source_sha256", {})
           if (not isinstance(sources, dict) or not sources
                   or "probes/w4_qwen3_full/run.py" not in sources
-                  or "scratchv/runtime/riscv_external.py" not in sources):
+                  or "scratchv/llm/runtime/riscv_external.py" not in sources):
               raise SystemExit("Missing executable source identity")
           root = Path.cwd().resolve()
           for name, digest in sources.items():

@@ -34,14 +34,14 @@ plugin/build.sh` 用系统头文件重建。
 
 ```bash
 # fwht：N 是 2 的幂
-python3 -m scratchv.backend.kernels.fwht_tune --measure --sizes 64,256,1024
+python3 -m scratchv.cup.fwht_tune --measure --sizes 64,256,1024
 
 # conv2d：batch,H,W,Cin,Cout,K
-python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+python3 -m scratchv.cup.conv2d_tune --measure \
     --shapes 1,8,8,4,8,3 --shapes 2,10,10,8,16,5
 
 # spgemm：M,K,N,nnzA,nnzB
-python3 -m scratchv.backend.kernels.spgemm_tune --measure \
+python3 -m scratchv.cup.spgemm_tune --measure \
     --shapes 8,8,8,32,32 --shapes 16,16,16,96,96
 ```
 
@@ -52,17 +52,17 @@ python3 -m scratchv.backend.kernels.spgemm_tune --measure \
 
 ```bash
 # fwht：区间内只取 2 的幂
-python3 -m scratchv.backend.kernels.fwht_tune --measure \
+python3 -m scratchv.cup.fwht_tune --measure \
     --size-range 64:2048 --count 5
 
 # conv2d
-python3 -m scratchv.backend.kernels.conv2d_tune --measure \
+python3 -m scratchv.cup.conv2d_tune --measure \
     --shape-range batch=1:2 --shape-range H=2:10 --shape-range W=2:10 \
     --shape-range Cin=2:32 --shape-range Cout=4:24 --shape-range K=3,5 \
     --count 5
 
 # spgemm（nnz 会自动夹到 M×K、K×N 以内）
-python3 -m scratchv.backend.kernels.spgemm_tune --measure \
+python3 -m scratchv.cup.spgemm_tune --measure \
     --shape-range M=4:32 --shape-range K=4:32 --shape-range N=4:64 \
     --shape-range nnzA=8:512 --shape-range nnzB=8:1024 --count 5
 ```
@@ -93,11 +93,11 @@ python3 -m scratchv.backend.kernels.spgemm_tune --measure \
 和各自占比：
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
+python3 -m scratchv.cup.fwht_tune --measure --profile \
     --sizes 256,1024 --top 8
-python3 -m scratchv.backend.kernels.conv2d_tune --measure --profile \
+python3 -m scratchv.cup.conv2d_tune --measure --profile \
     --shapes 1,8,8,4,8,3 --top 8
-python3 -m scratchv.backend.kernels.spgemm_tune --measure --profile \
+python3 -m scratchv.cup.spgemm_tune --measure --profile \
     --shapes 8,8,8,32,32 --top 8
 ```
 
@@ -130,11 +130,11 @@ A 元素循环 / B 行乘累加 / 收尾」。
 只能给一个用例：fwht 一个尺寸，conv2d/spgemm 一个形状）：
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
+python3 -m scratchv.cup.fwht_tune --sizes 1024 \
     --annotate ~/fwht_profiled_n1024.s
-python3 -m scratchv.backend.kernels.conv2d_tune --shapes 1,8,8,4,8,3 \
+python3 -m scratchv.cup.conv2d_tune --shapes 1,8,8,4,8,3 \
     --annotate ~/conv2d_profiled.s
-python3 -m scratchv.backend.kernels.spgemm_tune --shapes 8,8,8,32,32 \
+python3 -m scratchv.cup.spgemm_tune --shapes 8,8,8,32,32 \
     --annotate ~/spgemm_profiled.s
 ```
 

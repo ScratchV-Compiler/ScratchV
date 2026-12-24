@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from probes.w2_runtime.run import MANIFEST, tokenizer_metadata
-from scratchv.runtime.llm_inputs import prepare_inputs, greedy_next_token, generation_stop_reason
+from scratchv.llm.runtime.llm_inputs import prepare_inputs, greedy_next_token, generation_stop_reason
 
 CORPUS = json.loads(
     (Path(__file__).resolve().parents[3] / "probes/w2_runtime/corpus.json").read_text(encoding="utf-8")

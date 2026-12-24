@@ -8,7 +8,7 @@ from onnx import TensorProto, helper, numpy_helper
 import onnxruntime as ort
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.frontend.onnx_parser import ONNXParser
 from tests.test_tensor_c_external import _PARALLEL_HOST_RUNTIME, host_cc, library, pointers
 
@@ -148,9 +148,9 @@ def test_policy_requires_compatible_arithmetic(tmp_path):
 
 
 def test_four_core_qemu_matches_original_and_ort(tmp_path):
-    from scratchv.runtime.riscv_external import build_external, run_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.riscv_external import build_external, run_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
     path = tmp_path/'attention.onnx'
     program, bindings = graph(path)
     # The ordinary single-result runner suffices to exercise the fused kernel;

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from probes.w2_runtime_model import run
-from scratchv.runtime.llm_inputs import prepare_inputs
+from scratchv.llm.runtime.llm_inputs import prepare_inputs
 
 
 def logits():

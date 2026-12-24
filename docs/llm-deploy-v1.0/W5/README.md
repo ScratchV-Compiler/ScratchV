@@ -158,7 +158,7 @@ python scripts/run_inference.py \
 
 W5 将 W4 的单次 QEMU 前向接成文本生成：本机 Python 准备输入、选择 token、控制循环并校验，
 QEMU 中的 RISC-V 程序执行模型。支持原始文本补全、三条固定参考用例及
-[官方模板多轮文本](../../../scratchv/runtime/conversation.py)；
+[官方模板多轮文本](../../../scratchv/llm/runtime/conversation.py)；
 [命令行入口](../../../scripts/run_inference.py)、
 [部署脚本](../../../scripts/deploy_w5.sh)与[Dockerfile](../../../deployment/w5/Dockerfile)
 使用同一条生成流程。
@@ -238,13 +238,13 @@ QEMU 返回的是这些分数，最终文字由 Python 转换得到。
 | 步骤 | 执行位置 | 输入、具体处理与输出 | 实现入口 |
 |---|---|---|---|
 | 运行前准备 | 本机 Python + 编译器；自检会调用 QEMU | 新构建时，将 ONNX 解析成中间表示，生成 C 程序、写权重包并编译链接出 ELF；复用时检查已有 ELF、权重包和配置。浮点自检与 ORT 参考程序初始化也在生成循环之前完成 | [CLI](../../../scripts/run_inference.py)的 `prepare_executable` / `main` |
-| 提示词编码 | 本机 Python | 原始文字经 tokenizer 转成 token 编号。三条用例是原始文本补全，不套聊天模板，不额外插入起止 token | [生成循环](../../../scratchv/runtime/generation.py)的 `generate` |
-| 准备本步输入 | 本机 Python | 将当前完整 token 历史右侧补齐到 256 个位置，并构造限制可关注位置的注意力遮罩，得到模型输入数组；有效长度另行保留，供选词使用 | [输入处理](../../../scratchv/runtime/llm_inputs.py)的 `prepare_inputs` |
+| 提示词编码 | 本机 Python | 原始文字经 tokenizer 转成 token 编号。三条用例是原始文本补全，不套聊天模板，不额外插入起止 token | [生成循环](../../../scratchv/llm/runtime/generation.py)的 `generate` |
+| 准备本步输入 | 本机 Python | 将当前完整 token 历史右侧补齐到 256 个位置，并构造限制可关注位置的注意力遮罩，得到模型输入数组；有效长度另行保留，供选词使用 | [输入处理](../../../scratchv/llm/runtime/llm_inputs.py)的 `prepare_inputs` |
 | 本步参考计算 | 本机 Python 调用 ORT | 固定用例先独立核对本步实际输入与冻结历史一致，再用这些输入运行同一份 ONNX 模型，得到 ORT 参考 logits | [CLI](../../../scripts/run_inference.py)的 `forward`；[参考输入检查](../../../probes/w2_runtime_model/run.py)的 `checked_inputs` |
-| 模型前向 | QEMU 模拟执行 RISC-V 程序 | QEMU 装载 ELF、输入二进制和权重；其中的 RISC-V 程序调用生成的模型函数，计算全部输出分数并写入输出内存，通过 UART 串口发送完成状态及输出字节数 | [运行器](../../../scratchv/runtime/riscv_external.py)的 `guest_harness` / `run_external` |
-| 读回与逐步校验 | 本机 Python | 验证 UART 成功完成帧后，用 QMP 暂停并复核完成帧，将输出内存保存为 `output.bin`，退出并回收进程；检查输出、退出码和清理结果，再与 ORT 比较，失败立即停止 | [QEMU 适配器](../../../scratchv/runtime/qemu_generation.py)；[CLI](../../../scripts/run_inference.py)的 `compare_step` |
-| 选择下一个 token | 本机 Python | 从 QEMU 输出中取最后有效位置的分数，用 greedy 选择最高分 token；同分取较小编号，无额外 Softmax。把实际选出的编号加入历史，未停止则回到“准备本步输入” | [输入与选词](../../../scratchv/runtime/llm_inputs.py)的 `last_valid_logits` / `greedy_token`；[生成循环](../../../scratchv/runtime/generation.py) |
-| 结束与结果输出 | 本机 Python | 满足停止条件后，把新生成的编号序列解码为文字；固定用例再核对完整编号、文字、停止原因与步数，保存报告并打印文字 | [生成循环](../../../scratchv/runtime/generation.py)；[CLI](../../../scripts/run_inference.py)的 `main` |
+| 模型前向 | QEMU 模拟执行 RISC-V 程序 | QEMU 装载 ELF、输入二进制和权重；其中的 RISC-V 程序调用生成的模型函数，计算全部输出分数并写入输出内存，通过 UART 串口发送完成状态及输出字节数 | [运行器](../../../scratchv/llm/runtime/riscv_external.py)的 `guest_harness` / `run_external` |
+| 读回与逐步校验 | 本机 Python | 验证 UART 成功完成帧后，用 QMP 暂停并复核完成帧，将输出内存保存为 `output.bin`，退出并回收进程；检查输出、退出码和清理结果，再与 ORT 比较，失败立即停止 | [QEMU 适配器](../../../scratchv/llm/runtime/qemu_generation.py)；[CLI](../../../scripts/run_inference.py)的 `compare_step` |
+| 选择下一个 token | 本机 Python | 从 QEMU 输出中取最后有效位置的分数，用 greedy 选择最高分 token；同分取较小编号，无额外 Softmax。把实际选出的编号加入历史，未停止则回到“准备本步输入” | [输入与选词](../../../scratchv/llm/runtime/llm_inputs.py)的 `last_valid_logits` / `greedy_token`；[生成循环](../../../scratchv/llm/runtime/generation.py) |
+| 结束与结果输出 | 本机 Python | 满足停止条件后，把新生成的编号序列解码为文字；固定用例再核对完整编号、文字、停止原因与步数，保存报告并打印文字 | [生成循环](../../../scratchv/llm/runtime/generation.py)；[CLI](../../../scripts/run_inference.py)的 `main` |
 
 QEMU 不直接接收提示词字符串，也不直接打印模型回答。 UART 完成消息不是文本生成结果；
 模型输出是内存中的 logits，经 QMP 读回后，由 Python 选 token 和解码。
@@ -272,8 +272,8 @@ QEMU 不直接接收提示词字符串，也不直接打印模型回答。 UART 
 | 空间和预算 | 提示词非空且不超过 256，不隐式截断；零预算或初始上下文已满时不调用模型前向 |
 | 失败与中断 | 不把异常、超时或取消的部分生成当作成功；适配器负责 QEMU 进程回收 |
 
-形状、遮罩和停止顺序见[输入实现](../../../scratchv/runtime/llm_inputs.py)；
-生成循环见[生成实现](../../../scratchv/runtime/generation.py)。
+形状、遮罩和停止顺序见[输入实现](../../../scratchv/llm/runtime/llm_inputs.py)；
+生成循环见[生成实现](../../../scratchv/llm/runtime/generation.py)。
 
 </details>
 

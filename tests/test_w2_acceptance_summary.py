@@ -123,7 +123,7 @@ def test_exercised_operators_are_marked_and_unmeasured_ones_are_not(tmp_path):
     assert "add" in backend and "matmul" in backend
     assert "softmax" not in backend
     # W2 never executes the hand-written assembly kernels, so they get no row.
-    assert "scratchv/backend/kernels" not in text
+    assert "scratchv/cup" not in text
 
 
 def test_backend_layer_is_not_marked_without_a_passing_qemu_run(tmp_path):

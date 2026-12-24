@@ -2,7 +2,7 @@
 from dataclasses import replace
 
 from probes.w6_performance.attention_profile import replace_once
-from scratchv.backend.tensor_c_codegen import TensorCArtifact
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact
 from scratchv.ir.types import DataType
 
 

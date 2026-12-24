@@ -97,7 +97,7 @@ def check_model(root: Path) -> dict:
 def check_tools(root: Path, cc: str | None, qemu: str | None) -> dict:
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    from scratchv.runtime.riscv_tensor import discover_toolchain, toolchain_versions
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain, toolchain_versions
     tools = discover_toolchain(cc=cc, qemu=qemu)
     versions = toolchain_versions(tools)
     compiler_version = versions["compiler"].strip()

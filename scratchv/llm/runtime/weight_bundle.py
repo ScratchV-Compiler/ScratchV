@@ -386,7 +386,7 @@ def write_shared_weight_bundle(artifacts, directory):
     layout remain distinct. Each graph receives an ordered index mapping.
     Streaming hashes avoid making a second full checkpoint-sized byte string.
     """
-    from scratchv.backend.tensor_c_codegen import TensorSpec
+    from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
     specs, arrays, seen, mappings = [], [], {}, []
     for artifact in artifacts:
         if len(artifact.external_weights) != len(artifact.external_initializers):

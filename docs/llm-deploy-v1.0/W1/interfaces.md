@@ -105,15 +105,15 @@ int scratchv_run(const void *const inputs[], void *output);
 
 ### 5.2 构建和 QEMU 传输
 
-`scratchv/runtime/riscv_tensor.py` 提供 `discover_toolchain`、`build_riscv_tensor`、`run_riscv_tensor`。工具可从环境变量或仓库 `output/tools/` 发现；缺工具显式失败，不隐式下载安装。
+`scratchv/llm/runtime/riscv_tensor.py` 提供 `discover_toolchain`、`build_riscv_tensor`、`run_riscv_tensor`。工具可从环境变量或仓库 `output/tools/` 发现；缺工具显式失败，不隐式下载安装。
 
 本节小模型 QEMU 使用 virt/TCG、512 MiB RAM、无 BIOS/OS，自带启动汇编和链接脚本。输入通过 raw loader 写入保留区域（地址 `0x9c000000`，容量 64 MiB），输出通过 UART 二进制帧返回。帧包含标识、状态、长度、校验和和结束标记；解析拒绝截断/损坏/异常状态，超时失败并清理本次子进程。该传输是现有探测协议，不应误写为通用 Linux FFI 或 mmap。
 
 ### 5.3 W2 Host 运行时辅助接口
 
-`scratchv/runtime/qwen3_tokenizer.py` 的 `Qwen3Tokenizer.from_directory` 读取已校验的官方本地配置，提供编码/解码和特殊 token 信息，不下载权重、不依赖 Torch/Transformers、不渲染聊天模板。基础词表、含 added tokens 的实际 ID 集合与模型 logits 宽度是不同契约；Qwen3-0.6B 分别为 151643、151669 和 151936。未知或空余模型 ID 解码时显式报错。普通文本编码不自动加入 BOS/EOS；NFC 规范化遵循官方 tokenizer JSON。
+`scratchv/llm/runtime/qwen3_tokenizer.py` 的 `Qwen3Tokenizer.from_directory` 读取已校验的官方本地配置，提供编码/解码和特殊 token 信息，不下载权重、不依赖 Torch/Transformers、不渲染聊天模板。基础词表、含 added tokens 的实际 ID 集合与模型 logits 宽度是不同契约；Qwen3-0.6B 分别为 151643、151669 和 151936。未知或空余模型 ID 解码时显式报错。普通文本编码不自动加入 BOS/EOS；NFC 规范化遵循官方 tokenizer JSON。
 
-`scratchv/runtime/llm_inputs.py` 提供 `prepare_inputs`、`build_attention_mask`、`last_valid_logits`、`greedy_next_token` 和 `generation_stop_reason`。输入维持 batch=1、L=256、INT64 IDs、FP32 加性 mask；空/超长输入失败，prompt 中出现 pad ID 不影响有效长度。greedy 选择最后有效位置、平局取最小 ID，拒绝错误形状/dtype和非有限输出。停止判断区分生成 EOS、上下文容量和生成预算，prompt 中的 EOS 不自行停止。
+`scratchv/llm/runtime/llm_inputs.py` 提供 `prepare_inputs`、`build_attention_mask`、`last_valid_logits`、`greedy_next_token` 和 `generation_stop_reason`。输入维持 batch=1、L=256、INT64 IDs、FP32 加性 mask；空/超长输入失败，prompt 中出现 pad ID 不影响有效长度。greedy 选择最后有效位置、平局取最小 ID，拒绝错误形状/dtype和非有限输出。停止判断区分生成 EOS、上下文容量和生成预算，prompt 中的 EOS 不自行停止。
 
 这些接口是 W2 辅助能力，未改变模型 ABI 或交付生成循环。验收以 [运行时探测](../../../probes/w2_runtime/README.md) 的固定语料与官方 fast/slow 对照为准；不替代 D1–D8 团队确认。
 

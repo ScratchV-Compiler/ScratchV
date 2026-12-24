@@ -14,8 +14,8 @@
      （q16 要先右移 16 位）。见 dtypes.DtypePolicy.mac。
 """
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
-from scratchv.backend.kernels.dtypes import zero_acc, mac_instrs
+from scratchv.cup.loopgen import prologue, epilogue
+from scratchv.cup.dtypes import zero_acc, mac_instrs
 
 
 # ── 通用三重循环 ────────────────────────────────────────────────────────────

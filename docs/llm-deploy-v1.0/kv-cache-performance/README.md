@@ -155,13 +155,13 @@ attention_t = softmax(q_t × K_历史及当前^T / sqrt(head_dim) + mask) × V_�
 
 logits 的计算行数和输出数据量都明显减少；输出字节数是原来的 **1/256**。这是输出规模的比例，不能直接当作整轮推理的速度倍数。尤其是旧图的词表投影会为无用位置也产生分数，新图连 Prefill 都只为需要的位置执行该投影。
 
-实现同样位于 [导出包装](../../../scripts/export_qwen3_kv_onnx.py)，正常取回结果的代码见 [QemuSession](../../../scratchv/runtime/riscv_session.py)。
+实现同样位于 [导出包装](../../../scripts/export_qwen3_kv_onnx.py)，正常取回结果的代码见 [QemuSession](../../../scratchv/llm/runtime/riscv_session.py)。
 
 ### 5.3 QEMU 常驻，缓存和权重跨步保留
 
-旧 [QemuForward](../../../scratchv/runtime/qemu_generation.py) 每个 token 启动一个新 QEMU。旧路径已经复用编译后的 ELF 和权重文件
+旧 [QemuForward](../../../scratchv/llm/runtime/qemu_generation.py) 每个 token 启动一个新 QEMU。旧路径已经复用编译后的 ELF 和权重文件
 
-新 [QemuSession](../../../scratchv/runtime/riscv_session.py) 将 Prefill、Decode 与请求循环链接到同一个 RISC-V ELF，一轮生成只启动一个 QEMU
+新 [QemuSession](../../../scratchv/llm/runtime/riscv_session.py) 将 Prefill、Decode 与请求循环链接到同一个 RISC-V ELF，一轮生成只启动一个 QEMU
 ```mermaid
 sequenceDiagram
     participant H as Python Host
@@ -182,7 +182,7 @@ sequenceDiagram
 
 普通生成中，K/V 一直留在 guest 内存，不会每步完整传回 Host 再传入。通过 QMP 短暂停住 guest 读取 logits 后继续执行，不会重启虚拟机。专项数值验证中的 `dump_cache()` 是额外审计操作，不能把它算成普通生成必须支付的缓存传输成本。
 
-生成 N 个 token，在预算和容量允许的情况下执行 1 次 Prefill 和 N−1 次 Decode。循环见 [generate_cached](../../../scratchv/runtime/cached_generation.py)。
+生成 N 个 token，在预算和容量允许的情况下执行 1 次 Prefill 和 N−1 次 Decode。循环见 [generate_cached](../../../scratchv/llm/runtime/cached_generation.py)。
 
 ### 5.4 两张图共享权重和工作区
 
@@ -196,11 +196,11 @@ Prefill 和 Decode 使用同一模型。运行时按逻辑张量身份、类型�
 | Decode 工作区 | 685,297,168 |
 | 实际公共工作区 | 695,993,352 |
 
-这些改动降低了 KV 路径的内存和加载成本，但没有独立测量它们各自贡献的时间。实现见 [共享权重包与内存规划](../../../scratchv/runtime/weight_bundle.py)。
+这些改动降低了 KV 路径的内存和加载成本，但没有独立测量它们各自贡献的时间。实现见 [共享权重包与内存规划](../../../scratchv/llm/runtime/weight_bundle.py)。
 
 ### 5.5 双缓存区和多输出接口保障持续执行
 
-两张图都返回 logits 和 28 层 K/V，共 57 个结果。为此扩展了 [ONNX 前端](../../../scratchv/frontend/onnx_parser.py)、IR、解释器和 [Tensor-C 多输出 ABI](../../../scratchv/backend/tensor_c_codegen.py)，使缓存能够明确地作为图输入和输出传递。
+两张图都返回 logits 和 28 层 K/V，共 57 个结果。为此扩展了 [ONNX 前端](../../../scratchv/frontend/onnx_parser.py)、IR、解释器和 [Tensor-C 多输出 ABI](../../../scratchv/llm/codegen/tensor_c_codegen.py)，使缓存能够明确地作为图输入和输出传递。
 
 Guest 使用 A/B 两块缓存：本步读 A、写 B，下一步读 B、写 A。只有模型和全部输出检查成功，才切换当前缓存并递增有效长度。失败时终止会话，避免后续步骤消费半更新状态。
 

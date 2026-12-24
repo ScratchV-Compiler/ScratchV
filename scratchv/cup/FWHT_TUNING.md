@@ -21,13 +21,13 @@
 **只生成提交文件（仓库自带，任何机器可用）：**
 
 ```bash
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s
+python3 -m scratchv.cup --problem fwht -o fwht.s
 ```
 
 `fwht.s` 就是提交文件，不需要任何测量环境。要换参数就加 `--set`：
 
 ```bash
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
+python3 -m scratchv.cup --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 ```
 
@@ -36,12 +36,12 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
 
 ```bash
 # 1) 定候选值：工具把这些值的组合逐个测一遍并排名
-python3 -m scratchv.backend.kernels.fwht_tune \
+python3 -m scratchv.cup.fwht_tune \
     --sizes 64,256,1024 \
     --sweep radix=4,8,16 --sweep unroll=4,8,16 --sweep block_unroll=1,2
 
 # 2) 按输出最后一行的「推荐配置」生成（这里以默认值为例）
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
+python3 -m scratchv.cup --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 ```
 
@@ -197,14 +197,14 @@ unroll=16 → 约 0.2 条/蝶形，但代码变长，i_miss 可能增加
 ### 4.1 只生成提交文件（不需要任何测量环境）
 
 ```bash
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s
+python3 -m scratchv.cup --problem fwht -o fwht.s
 ```
 
 默认参数是综合调过的起点，通常到这一步就够了。
 要换参数就在后面加 `--set`：
 
 ```bash
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
+python3 -m scratchv.cup --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 ```
 
@@ -213,7 +213,7 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
 
 ### 4.2 在本机测量
 
-脚本是 `scratchv/backend/kernels/fwht_tune.py`，随仓库分发。
+脚本是 `scratchv/cup/fwht_tune.py`，随仓库分发。
 它在本机完成全部步骤：按题目格式生成输入、算参考结果、编译、qemu 仿真、
 对答案、统计代价。需要 clang（RISC-V 目标）、qemu-riscv32 和 gcc；
 缓存插件第一次会由 `tuning/plugin/build.sh` 自动构建。
@@ -233,7 +233,7 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
 #### 第 1 步：量一遍默认配置
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune --measure \
+python3 -m scratchv.cup.fwht_tune --measure \
     --sizes 64,256,1024
 ```
 
@@ -242,7 +242,7 @@ python3 -m scratchv.backend.kernels.fwht_tune --measure \
 #### 第 2 步：扫主参数
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune \
+python3 -m scratchv.cup.fwht_tune \
     --sizes 64,256,1024 \
     --sweep radix=4,8,16 \
     --sweep unroll=4,8,16 \
@@ -274,7 +274,7 @@ python3 -m scratchv.backend.kernels.fwht_tune \
 固定第 3 步选出的 `radix/unroll/block_unroll`，再扫：
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune \
+python3 -m scratchv.cup.fwht_tune \
     --sizes 64,256,1024 \
     --set radix=16 --set unroll=8 \
     --sweep code_pad=0,16,32,48,64,80,96,112 \
@@ -288,7 +288,7 @@ python3 -m scratchv.backend.kernels.fwht_tune \
 #### 第 5 步：用选中的参数生成
 
 ```bash
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
+python3 -m scratchv.cup --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 # 如果第 4 步扫出了 pad/align，把对应的 --set 也加上
 ```
@@ -298,10 +298,10 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
 再生成两三组候选文件放着，按评测反馈选：
 
 ```bash
-python3 -m scratchv.backend.kernels --problem fwht -o fwht_r16_u8.s
-python3 -m scratchv.backend.kernels --problem fwht -o fwht_r16_u16.s \
+python3 -m scratchv.cup --problem fwht -o fwht_r16_u8.s
+python3 -m scratchv.cup --problem fwht -o fwht_r16_u16.s \
     --set unroll=16
-python3 -m scratchv.backend.kernels --problem fwht -o fwht_r8_u4.s \
+python3 -m scratchv.cup --problem fwht -o fwht_r8_u4.s \
     --set radix=8 --set unroll=4
 ```
 
@@ -320,7 +320,7 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht_r8_u4.s \
    换文件的代价是另一头变慢，要按反馈取舍。
 2. **现场要临时生成**，用仓库自带的命令：
    ```bash
-   python3 -m scratchv.backend.kernels --problem fwht -o fwht.s --set ...
+   python3 -m scratchv.cup --problem fwht -o fwht.s --set ...
    ```
    不需要测量环境。
 
@@ -334,7 +334,7 @@ python3 -m scratchv.backend.kernels --problem fwht -o fwht_r8_u4.s \
 `cost`：
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
+python3 -m scratchv.cup.fwht_tune --measure --profile \
     --sizes 256,1024 --top 8
 ```
 
@@ -407,7 +407,7 @@ N=1024: 共 26247 条指令，198 条不同指令，落在 15 个 64B 代码块�
 它在生成并剖析之后，把统计写成行尾注释，另存一份文件：
 
 ```bash
-python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
+python3 -m scratchv.cup.fwht_tune --sizes 1024 \
     --annotate ~/fwht_profiled_n1024.s
 ```
 
@@ -574,44 +574,44 @@ python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
 
 ```bash
 # 生成默认配置
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s
+python3 -m scratchv.cup --problem fwht -o fwht.s
 
 # 指定参数生成
-python3 -m scratchv.backend.kernels --problem fwht -o fwht.s \
+python3 -m scratchv.cup --problem fwht -o fwht.s \
     --set radix=16 --set unroll=8
 
 # 测一组参数（--sizes 逐点列出，或 --size-range 随机抽）
-python3 -m scratchv.backend.kernels.fwht_tune --measure \
+python3 -m scratchv.cup.fwht_tune --measure \
     --sizes 64,256,1024 --set radix=16 --set unroll=8
 
 # 给区间随机抽 5 个 N
-python3 -m scratchv.backend.kernels.fwht_tune --measure \
+python3 -m scratchv.cup.fwht_tune --measure \
     --size-range 64:2048 --count 5
 
 # 只测某几个尺寸（调试更快）
-python3 -m scratchv.backend.kernels.fwht_tune --measure --sizes 64,256
+python3 -m scratchv.cup.fwht_tune --measure --sizes 64,256
 
 # 看每个代码段的指令数、缓存未命中和 cost（需要插件和 llvm-objdump，较慢）
-python3 -m scratchv.backend.kernels.fwht_tune --measure --profile \
+python3 -m scratchv.cup.fwht_tune --measure --profile \
     --sizes 256,1024 --top 8
 
 # 把每条指令的执行次数标回 .s（自动开 --profile，一次一个尺寸）
-python3 -m scratchv.backend.kernels.fwht_tune --sizes 1024 \
+python3 -m scratchv.cup.fwht_tune --sizes 1024 \
     --annotate ~/fwht_profiled_n1024.s
 
 # 扫主参数
-python3 -m scratchv.backend.kernels.fwht_tune \
+python3 -m scratchv.cup.fwht_tune \
     --sizes 64,256,1024 \
     --sweep radix=4,8,16 --sweep unroll=4,8,16 --sweep block_unroll=1,2
 
 # 扫代码/数据落点
-python3 -m scratchv.backend.kernels.fwht_tune \
+python3 -m scratchv.cup.fwht_tune \
     --sizes 64,256,1024 \
     --set radix=16 --set unroll=8 \
     --sweep code_pad=0,16,32,48,64,80,96,112
 
 # 把扫描结果存下来，事后对比
-python3 -m scratchv.backend.kernels.fwht_tune \
+python3 -m scratchv.cup.fwht_tune \
     --sizes 64,256,1024 \
     --sweep radix=8,16 --sweep unroll=8,16 --json /tmp/sweep.json
 ```

@@ -5,7 +5,7 @@ from textwrap import indent
 from probes.w6_performance.attention_panel import _score_kernel
 from probes.w6_performance.attention_profile import replace_once
 from probes.w6_performance.attention_scalar_epilogue import _BIT_STORE, _FLOAT_STORE
-from scratchv.backend.tensor_c_codegen import TensorCArtifact
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact
 
 
 _PAIR_HELPERS = """

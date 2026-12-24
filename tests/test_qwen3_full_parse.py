@@ -290,7 +290,7 @@ def test_existing_evidence_is_preserved(tmp_path):
 
 
 def test_worker_uses_same_python_explicit_paths_and_timeout(tmp_path, monkeypatch):
-    import scratchv.runtime.riscv_tensor as runtime
+    import scratchv.llm.runtime.riscv_tensor as runtime
     captured = {}
     def process(command, **kwargs):
         captured.update(command=command, **kwargs)

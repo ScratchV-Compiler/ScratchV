@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
 from tests.test_tensor_c_external import host_cc, library, pointers

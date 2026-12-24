@@ -20,9 +20,9 @@ from probes.w6_performance.attention_decode_sequence_full import full_sequence_a
 from probes.w6_performance.attention_head_groups import head_groups_artifact
 from probes.w6_performance.lm_head_timing import read_timebase
 from probes.w6_performance.run import measure, ort_matmul
-from scratchv.runtime import riscv_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime import riscv_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 BASELINE = "native-transpose-2x4"

@@ -61,7 +61,7 @@ C[i][j] = Σ_k A[i][k] · B[k][j]。
 
 from dataclasses import dataclass, replace
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
+from scratchv.cup.loopgen import prologue, epilogue
 
 
 @dataclass(frozen=True)

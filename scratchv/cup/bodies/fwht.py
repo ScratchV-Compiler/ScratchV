@@ -64,7 +64,7 @@ pass 2 做的事，但它只覆盖前几级；后面的级数跨得远，只能�
 
 from dataclasses import dataclass, replace
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
+from scratchv.cup.loopgen import prologue, epilogue
 
 
 # ═══════════════════════════════════════════════════════════════════════════

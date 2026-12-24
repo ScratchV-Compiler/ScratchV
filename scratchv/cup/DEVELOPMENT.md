@@ -474,7 +474,7 @@ float32 和定点完全一样。第 2 章的框架就是把这句话变成数据
 
 ### 2.2 第一个文件：`target.py`（这台机器是什么）
 
-新建 `scratchv/backend/kernels/target.py`：
+新建 `scratchv/cup/target.py`：
 
 ```python
 # -*- coding: utf-8 -*-
@@ -528,7 +528,7 @@ TARGETS: dict[str, TargetDesc] = {
 
 ### 2.3 第二个文件：`dtypes.py`（这种数怎么算）
 
-新建 `scratchv/backend/kernels/dtypes.py`：
+新建 `scratchv/cup/dtypes.py`：
 
 ```python
 # -*- coding: utf-8 -*-
@@ -634,7 +634,7 @@ Q16.16 的赛题语义是 `Σ ((A×B) >> 16)`——**每个乘积要先右移 16
 ——框架就白做了。写完记得自查：
 
 ```bash
-grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/backend/kernels/bodies/
+grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/cup/bodies/
 # 期望：没有任何输出
 ```
 
@@ -653,7 +653,7 @@ grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/backend/kernels/bodies/
 
 ### 3.1 公共部分：`loopgen.py`
 
-新建 `scratchv/backend/kernels/loopgen.py`：
+新建 `scratchv/cup/loopgen.py`：
 
 ```python
 # -*- coding: utf-8 -*-
@@ -682,7 +682,7 @@ def epilogue() -> list[str]:
 
 ### 3.2 `add`：`bodies/add.py`
 
-新建 `scratchv/backend/kernels/bodies/add.py`。**完整文件**：
+新建 `scratchv/cup/bodies/add.py`。**完整文件**：
 
 ```python
 # -*- coding: utf-8 -*-
@@ -691,7 +691,7 @@ def epilogue() -> list[str]:
 入口：a0 = [A(N) 后面紧跟 B(N)]，a1 = C，a2 = N
 """
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
+from scratchv.cup.loopgen import prologue, epilogue
 
 
 def build(target, dtype) -> list[str]:
@@ -766,8 +766,8 @@ cnn_entry:
 入口：a0 = [A(N*N) 后面紧跟 B(N*N)]，a1 = C，a2 = N
 """
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
-from scratchv.backend.kernels.dtypes import zero_acc, mac_instrs
+from scratchv.cup.loopgen import prologue, epilogue
+from scratchv.cup.dtypes import zero_acc, mac_instrs
 
 
 def _generic(target, dtype) -> list[str]:
@@ -865,8 +865,8 @@ slli t6, a2, 2               # t6 = N * 4   ← 行步长
 入口：a0 = x(N)，a1 = out，a2 = N
 """
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
-from scratchv.backend.kernels.dtypes import zero_acc
+from scratchv.cup.loopgen import prologue, epilogue
+from scratchv.cup.dtypes import zero_acc
 
 
 def build(target, dtype) -> list[str]:
@@ -911,13 +911,13 @@ matmul     q16 invalid   得分=0.0    ← 0/10，全部数值不符
 
 ### 3.5 题册与组装
 
-新建 `scratchv/backend/kernels/bodies/__init__.py`：
+新建 `scratchv/cup/bodies/__init__.py`：
 
 ```python
 # -*- coding: utf-8 -*-
 """题册：题名 → （用哪个 body，哪种数值，哪台机器）。"""
 
-from scratchv.backend.kernels.bodies import add, matmul, reducesum
+from scratchv.cup.bodies import add, matmul, reducesum
 
 BODIES = {
     'add': add,
@@ -942,17 +942,17 @@ PROBLEMS = {
 把"乘加的形态"放在了 policy 的 `mac` 字段里（§2.3 的第二个坑）。
 这就是第 2.4 节那条规矩的回报。
 
-还要新建一个空的 `scratchv/backend/kernels/__init__.py`（让这个目录成为一个包）。
+还要新建一个空的 `scratchv/cup/__init__.py`（让这个目录成为一个包）。
 
-新建 `scratchv/backend/kernels/pipeline.py`：
+新建 `scratchv/cup/pipeline.py`：
 
 ```python
 # -*- coding: utf-8 -*-
 """组装：题名 → 完整的 .s 文本。"""
 
-from scratchv.backend.kernels.bodies import BODIES, PROBLEMS
-from scratchv.backend.kernels.dtypes import POLICIES
-from scratchv.backend.kernels.target import TARGETS
+from scratchv.cup.bodies import BODIES, PROBLEMS
+from scratchv.cup.dtypes import POLICIES
+from scratchv.cup.target import TARGETS
 
 
 def build_program(problem: str) -> str:
@@ -963,20 +963,20 @@ def build_program(problem: str) -> str:
     return '\n'.join(body.build(target, dtype))
 ```
 
-新建 `scratchv/backend/kernels/__main__.py`：
+新建 `scratchv/cup/__main__.py`：
 
 ```python
 # -*- coding: utf-8 -*-
 """命令行入口：
 
-    python -m scratchv.backend.kernels --problem add-fp32 -o out.s
-    python -m scratchv.backend.kernels --list
+    python -m scratchv.cup --problem add-fp32 -o out.s
+    python -m scratchv.cup --list
 """
 
 import argparse
 
-from scratchv.backend.kernels.bodies import PROBLEMS
-from scratchv.backend.kernels.pipeline import build_program
+from scratchv.cup.bodies import PROBLEMS
+from scratchv.cup.pipeline import build_program
 
 
 def main(argv=None) -> int:
@@ -1013,13 +1013,13 @@ if __name__ == '__main__':
 ```bash
 cd /root/workspace/ScratchV
 
-./scratchv_env/bin/python -m scratchv.backend.kernels --list
+./scratchv_env/bin/python -m scratchv.cup --list
 # 期望输出（6 行）：
 # add                body=add        dtype=q16   target=rv32im
 # add-fp32           body=add        dtype=f32   target=rv32imf
 # ...
 
-./scratchv_env/bin/python -m scratchv.backend.kernels --problem add-fp32 -o /tmp/scv_add_fp32.s
+./scratchv_env/bin/python -m scratchv.cup --problem add-fp32 -o /tmp/scv_add_fp32.s
 # 期望输出：已写出 /tmp/scv_add_fp32.s
 ```
 
@@ -1029,7 +1029,7 @@ cd /root/workspace/ScratchV
 cd /root/workspace/ScratchV
 for t in add reducesum matmul; do
   for p in $t ${t}-fp32; do
-    ./scratchv_env/bin/python -m scratchv.backend.kernels --problem $p -o /tmp/scv_$p.s
+    ./scratchv_env/bin/python -m scratchv.cup --problem $p -o /tmp/scv_$p.s
   done
 done
 
@@ -2110,7 +2110,7 @@ N=64 时三个矩阵 48KB，**装不下 32KB 的一级缓存**，于是反复去
 
 **自查清单**（改完逐条对）：
 
-- [ ] `grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/backend/kernels/bodies/` 无输出
+- [ ] `grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/cup/bodies/` 无输出
 - [ ] 寄存器容量从 `TargetDesc` 取，没有写死的数字
 - [ ] `unroll` 这类实测量，换 target 后重新量过
 - [ ] 现有全部题的产物**逐字节不变**（除非你故意改了那一道）
@@ -2148,16 +2148,16 @@ N=64 时三个矩阵 48KB，**装不下 32KB 的一级缓存**，于是反复去
 
 | 文件 | 内容 | 参考章节 |
 |---|---|---|
-| `scratchv/backend/kernels/__init__.py` | 包声明（**必须有**，否则 `python -m` 起不来） | 3.5 |
-| `scratchv/backend/kernels/target.py` | `TargetDesc`（含 `int_regs` / `fp_regs` 两个银行）+ `TARGETS`（rv32im / rv32imf） | 2.2 |
-| `scratchv/backend/kernels/dtypes.py` | `DtypePolicy`（含 `prod` / `bank`）+ `POLICIES`（q16 / f32）+ `mac_instrs` + `zero_acc` | 2.3 |
-| `scratchv/backend/kernels/loopgen.py` | `prologue` / `epilogue` / `unrolled_body` | 3.1、5.1 |
-| `scratchv/backend/kernels/bodies/add.py` | add 的语义；两档（展开 1 / 展开 u + 尾循环） | 3.2、5.1 |
-| `scratchv/backend/kernels/bodies/reducesum.py` | 同上 | 3.4、5.1 |
-| `scratchv/backend/kernels/bodies/matmul.py` | 两档：`_generic` / `_blocked` + `blocked_regs_needed` + 派发 `build` | 3.3、6.3 |
-| `scratchv/backend/kernels/bodies/__init__.py` | `BODIES` + `PROBLEMS`（题册） | 3.5 |
-| `scratchv/backend/kernels/pipeline.py` | `build_program` + **两张实测表** `UNROLL` / `BLOCKING` | 3.5、5.1、6.3 |
-| `scratchv/backend/kernels/__main__.py` | 命令行（`--problem` / `-o` / `--list` / `--unroll`） | 3.5、5.1 |
+| `scratchv/cup/__init__.py` | 包声明（**必须有**，否则 `python -m` 起不来） | 3.5 |
+| `scratchv/cup/target.py` | `TargetDesc`（含 `int_regs` / `fp_regs` 两个银行）+ `TARGETS`（rv32im / rv32imf） | 2.2 |
+| `scratchv/cup/dtypes.py` | `DtypePolicy`（含 `prod` / `bank`）+ `POLICIES`（q16 / f32）+ `mac_instrs` + `zero_acc` | 2.3 |
+| `scratchv/cup/loopgen.py` | `prologue` / `epilogue` / `unrolled_body` | 3.1、5.1 |
+| `scratchv/cup/bodies/add.py` | add 的语义；两档（展开 1 / 展开 u + 尾循环） | 3.2、5.1 |
+| `scratchv/cup/bodies/reducesum.py` | 同上 | 3.4、5.1 |
+| `scratchv/cup/bodies/matmul.py` | 两档：`_generic` / `_blocked` + `blocked_regs_needed` + 派发 `build` | 3.3、6.3 |
+| `scratchv/cup/bodies/__init__.py` | `BODIES` + `PROBLEMS`（题册） | 3.5 |
+| `scratchv/cup/pipeline.py` | `build_program` + **两张实测表** `UNROLL` / `BLOCKING` | 3.5、5.1、6.3 |
+| `scratchv/cup/__main__.py` | 命令行（`--problem` / `-o` / `--list` / `--unroll`） | 3.5、5.1 |
 
 **文件之间的依赖**：
 

@@ -24,14 +24,14 @@ from probes.w2_qwen3_parse.validation import audit_graph_structure
 from probes.w3_common import atomic_text, recheck_sources, source_evidence, sha256_file
 from probes.w3_qwen3_full.cases import input_cases, CASE_NAMES
 from probes.w4_qwen3_full.fma_conformance import run_probe as run_fma_probe
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorSpec, _shape
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorSpec, _shape
 from scratchv.ir.types import DataType
-from scratchv.runtime.riscv_harts import read_cores, resolve_cores
-from scratchv.runtime.riscv_external import (
+from scratchv.llm.runtime.riscv_harts import read_cores, resolve_cores
+from scratchv.llm.runtime.riscv_external import (
     build_external, run_external, ExternalExecutable, validate_external_elf, validate_lm_head_policy,
 )
-from scratchv.runtime.riscv_tensor import discover_toolchain, RiscVToolchain, input_layout, toolchain_versions
-from scratchv.runtime.weight_bundle import write_weight_bundle, validate_weight_bundle, plan_guest_memory
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain, RiscVToolchain, input_layout, toolchain_versions
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle, validate_weight_bundle, plan_guest_memory
 
 ATOL = 1e-3
 

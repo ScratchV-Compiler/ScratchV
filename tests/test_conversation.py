@@ -9,9 +9,9 @@ import numpy as np
 import pytest
 
 pytest.importorskip("jinja2")
-from scratchv.runtime import conversation
-from scratchv.runtime.conversation import ChatMessage, Conversation
-from scratchv.runtime.generation import GenerationCancelledError, GenerationResult
+from scratchv.llm.runtime import conversation
+from scratchv.llm.runtime.conversation import ChatMessage, Conversation
+from scratchv.llm.runtime.generation import GenerationCancelledError, GenerationResult
 
 
 TEMPLATE = "{%- for m in messages %}{{ m.role }}:{{ m.content }}|{% endfor -%}{{ 'assistant:' if add_generation_prompt else '' }}{{ 'nonthinking:' if enable_thinking is false else 'thinking:' }}"
@@ -154,7 +154,7 @@ def test_cancel_during_forward_rolls_back():
 
 
 def test_timeout_after_forward_rolls_back(monkeypatch):
-    from scratchv.runtime import generation
+    from scratchv.llm.runtime import generation
     moments = iter((0.0, 0.0, 2.0))
     monkeypatch.setattr(generation.time, "monotonic", lambda: next(moments))
     chat = Conversation(Tokenizer(), TEMPLATE)

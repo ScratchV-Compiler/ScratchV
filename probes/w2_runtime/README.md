@@ -26,8 +26,8 @@ python probes/w2_runtime/run.py --output-dir output/w2-runtime
 ## 生产接口
 
 ```python
-from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
-from scratchv.runtime.llm_inputs import prepare_inputs, greedy_next_token
+from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
+from scratchv.llm.runtime.llm_inputs import prepare_inputs, greedy_next_token
 
 tokenizer = Qwen3Tokenizer.from_directory("assets/qwen3-0.6b/tokenizer")
 ids = tokenizer.encode("The capital of France is", add_special_tokens=False)

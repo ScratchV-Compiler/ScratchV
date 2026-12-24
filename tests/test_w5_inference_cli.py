@@ -10,8 +10,8 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from scratchv.runtime.conversation import Conversation
-from scratchv.runtime.generation import GenerationCancelledError
+from scratchv.llm.runtime.conversation import Conversation
+from scratchv.llm.runtime.generation import GenerationCancelledError
 
 
 @pytest.fixture
@@ -285,10 +285,10 @@ def test_full_gate_accepts_native_w5_complete_graph_audit(cli):
 
 def test_legacy_w4_evidence_survives_two_reuses_without_rechecking_identity(cli, monkeypatch, tmp_path):
     from dataclasses import replace
-    from scratchv.runtime.riscv_external import ExternalExecutable
-    from scratchv.runtime.riscv_tensor import RiscVToolchain
+    from scratchv.llm.runtime.riscv_external import ExternalExecutable
+    from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
     from scratchv.ir import DataType
-    from scratchv.backend.tensor_c_codegen import TensorSpec
+    from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
 
     legacy = tmp_path / "w4"
     legacy.mkdir()
@@ -499,8 +499,8 @@ def test_full_suite_pre_generation_failure_remains_not_run(cli, runtime, referen
 
 @pytest.mark.parametrize("calls", [0, 1, 3])
 def test_full_suite_rejects_missing_or_extra_forward_evidence(cli, runtime, reference_suite, tmp_path, monkeypatch, calls):
-    from scratchv.runtime.generation import GenerationResult
-    from scratchv.runtime.llm_inputs import prepare_inputs
+    from scratchv.llm.runtime.generation import GenerationResult
+    from scratchv.llm.runtime.llm_inputs import prepare_inputs
 
     def faulty_generate(prompt, *, forward, **kwargs):
         history = [1, 2]
@@ -519,8 +519,8 @@ def test_full_suite_rejects_missing_or_extra_forward_evidence(cli, runtime, refe
 @pytest.mark.parametrize("fault", ["wrong_length", "stale_history", "mask", "padding"])
 def test_full_suite_rejects_wrong_input_history_even_when_logits_match(cli, runtime, reference_suite, tmp_path, monkeypatch, fault):
     from dataclasses import replace
-    from scratchv.runtime.generation import GenerationResult
-    from scratchv.runtime.llm_inputs import prepare_inputs
+    from scratchv.llm.runtime.generation import GenerationResult
+    from scratchv.llm.runtime.llm_inputs import prepare_inputs
 
     def faulty_generate(prompt, *, forward, **kwargs):
         prepared = prepare_inputs([1, 2], pad_token_id=0, vocab_size=8)
@@ -599,7 +599,7 @@ def test_full_suite_abort_retains_completed_step_evidence(cli, runtime, referenc
     ("auto", 1, 1), ("auto", 3, 2), ("auto", 12, 4),
 ])
 def test_cli_uses_real_core_resolver_without_changing_default(cli, runtime, tmp_path, monkeypatch, requested, cpu_count, resolved):
-    from scratchv.runtime import riscv_harts
+    from scratchv.llm.runtime import riscv_harts
     affinity_reads = []
     monkeypatch.setattr(riscv_harts.os, "sched_getaffinity", lambda pid: affinity_reads.append(pid) or set(range(cpu_count)))
     monkeypatch.setattr(cli, "resolve_cores", riscv_harts.resolve_cores)
@@ -651,8 +651,8 @@ def test_w5_mean_policy_reaches_real_codegen_without_compiler(cli, monkeypatch, 
     from scratchv.frontend import onnx_parser
     from scratchv.ir.builder import IRBuilder
     from scratchv.ir.types import Value
-    from scratchv.runtime.riscv_external import ExternalExecutable
-    from scratchv.runtime.riscv_tensor import RiscVToolchain
+    from scratchv.llm.runtime.riscv_external import ExternalExecutable
+    from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
     builder = IRBuilder()
     x = Value("x", shape=(2, 8))
     builder.new_function("main", [x]); builder.new_block("entry"); builder.ret(builder.neg(x))
@@ -720,8 +720,8 @@ def test_w5_nonlinear_policy_reaches_real_codegen_without_compiler(cli, monkeypa
     from scratchv.frontend import onnx_parser
     from scratchv.ir.builder import IRBuilder
     from scratchv.ir.types import Value
-    from scratchv.runtime.riscv_external import ExternalExecutable
-    from scratchv.runtime.riscv_tensor import RiscVToolchain
+    from scratchv.llm.runtime.riscv_external import ExternalExecutable
+    from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
     builder = IRBuilder()
     x = Value("x", shape=(2, 8))
     builder.new_function("main", [x]); builder.new_block("entry"); builder.ret(builder.neg(x))

@@ -68,18 +68,23 @@ python scratchv/ci/dashboard.py --run -o dashboard.html  # 生成对比仪表盘
 ## 项目结构
 
 ```
-scratchv/
-  backend/          LLVM IR 代码生成
-  ci/               CI 基准测试编排器 + 仪表盘生成器
-  standalone/       ONNX→RISC-V编译器、仿真器、分析工具
+scratchv/           第一期编译器核心与共享底座
+  frontend/ ir/ optimizer/ analysis/ verification/ simulator/ standalone/ ci/
+  backend/          原生 RV32 后端与 LLVM IR（不含大模型与比赛内核）
+  llm/              第 1.5 期大模型部署：codegen/（Tensor-C）与 runtime/（QEMU 会话/KV cache）
+  cup/              ScratchV 杯：内核生成、调优与 QEMU 统计
+scratchv_dag/       早期 SelectionDAG 基础设施
 docs/
-  guide/            新手入门 00~04
-  topics/<NN-课题>/  第一期 14 个课题，每课题一个文件夹
-                    （指引 / 设计 / 开发 / 报告 / 计划都收在这里）
+  guide/            入门与比赛环境文档
+  topics/<NN-课题>/  第一期 14 个课题；第二期课题 29–35 建目录后放这里
+  llm-deploy-v1.0/  第 1.5 期大模型部署准备（历史阶段）
+  llm-deploy-v2.0/  第二期大模型部署优化专题（规划中）
+  cnn-deploy-v1.0/  独立 CNN 接入 RV32IMF 计划
   reference/        架构、开发指南、规范等参考文档
-  promo/            招募推广页
-  archive/          归档的旧版文档
+  promo/ archive/   历史推广与归档文档
 ```
+
+阶段边界由 `tests/test_phase_boundaries.py` 检查：`llm/` 只依赖共享核心的 `ir`、`verification`；`cup/` 只依赖标准库；核心代码不导入后两个子包（仅 `compiler.py`、`main.py` 允许函数内延迟导入）。详见 `docs/项目地图.md`。
 
 ## 代码风格
 

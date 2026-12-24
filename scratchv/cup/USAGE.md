@@ -10,7 +10,7 @@
 > | 平台有哪些硬约束、字段含义、报错怎么查 | **本文档** |
 > | 性能从哪来、现在差在哪 | `OPTIMIZATION.md` |
 
-**当前状态**：`scratchv/backend/kernels/` 下的 10 个 `.py` 是**已落地并可运行**的，
+**当前状态**：`scratchv/cup/` 下的 10 个 `.py` 是**已落地并可运行**的，
 内测比赛2 的三题与内测比赛1 的三题共六题全部 10/10 通过平台评测器。
 命令一律用 `./scratchv_env/bin/python`（仓库自带的虚拟环境；系统 `python` 没装 onnx 等依赖）。
 
@@ -132,7 +132,7 @@ cost = 执行到的指令数 + 15 × (d_miss + i_miss)
 ## 3. 代码地图
 
 ```
-scratchv/backend/kernels/
+scratchv/cup/
 ├── __init__.py      包声明（必须有）
 ├── target.py        TargetDesc + TARGETS          ← 加指令集改这里
 ├── dtypes.py        DtypePolicy + POLICIES        ← 加数值类型改这里
@@ -150,7 +150,7 @@ scratchv/backend/kernels/
 `bodies/` 里写了 `flw`/`fadd.s`，就说明耦合回来了。自查：
 
 ```bash
-grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/backend/kernels/bodies/
+grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/cup/bodies/
 # 期望：无输出
 ```
 
@@ -160,10 +160,10 @@ grep -rnE '\b(flw|fsw|lw|sw|fadd\.s|fmul\.s)\b' scratchv/backend/kernels/bodies/
 
 ```bash
 cd /root/workspace/ScratchV
-./scratchv_env/bin/python -m scratchv.backend.kernels --list            # 列出所有题名
-./scratchv_env/bin/python -m scratchv.backend.kernels --problem add-fp32 -o /tmp/a.s
-./scratchv_env/bin/python -m scratchv.backend.kernels --problem add-fp32  # 打到屏幕
-./scratchv_env/bin/python -m scratchv.backend.kernels --problem add-fp32 --unroll 8 -o /tmp/a8.s
+./scratchv_env/bin/python -m scratchv.cup --list            # 列出所有题名
+./scratchv_env/bin/python -m scratchv.cup --problem add-fp32 -o /tmp/a.s
+./scratchv_env/bin/python -m scratchv.cup --problem add-fp32  # 打到屏幕
+./scratchv_env/bin/python -m scratchv.cup --problem add-fp32 --unroll 8 -o /tmp/a8.s
 ```
 
 | 参数 | 作用 |

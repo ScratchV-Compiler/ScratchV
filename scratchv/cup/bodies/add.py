@@ -11,7 +11,7 @@
 骨架（幂校验、轮数、尾循环）在 `loopgen.unrolled_loop`，与 `reducesum` 共用。
 """
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue, unrolled_loop
+from scratchv.cup.loopgen import prologue, epilogue, unrolled_loop
 
 
 def build(target, dtype, unroll: int = 1) -> list[str]:

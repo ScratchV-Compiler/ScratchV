@@ -111,7 +111,7 @@ FP32 ONNX（assets/qwen3-0.6b）
 | IR | 共享 SSA、verifier、NumPy 解释器 | int8 张量类型、量化/反量化原语、scale 常量绑定；融合算子与 LM Head argmax 输出模式 | `scratchv/ir/` |
 | 优化 | none/basic/all、常量折叠 | 保证量化/反量化节点和融合节点不被错误折叠，数值回归 | `scratchv/optimizer/` |
 | 后端 | Tensor-C FP32 循环，Zig/LLVM 生成 RV64GC | RVV 内核库（MatMul、Decode Attention、逐元素、非线性函数）；融合内核（QKV/gate-up）；int8 矩阵乘内核（含反量化融合）；量化/反量化内核；LM Head 融合 argmax；权重预打包读取；内核选择开关 | `scratchv/backend/` |
-| 运行时 | KV cache 双缓冲、常驻 QEMU 会话、短 Prefill、LM Head 分块 | int8 KV 缓存布局与 scales 管理；int8 权重包加载；校准数据与 scale 生成工具；短 Prefill 分桶选图；`file-backed-ram` 接入 KV；工作区复用与就地更新；参考 logits 缓存 | `scratchv/runtime/` |
+| 运行时 | KV cache 双缓冲、常驻 QEMU 会话、短 Prefill、LM Head 分块 | int8 KV 缓存布局与 scales 管理；int8 权重包加载；校准数据与 scale 生成工具；短 Prefill 分桶选图；`file-backed-ram` 接入 KV；工作区复用与就地更新；参考 logits 缓存 | `scratchv/llm/runtime/` |
 
 ### 2.3 Qwen3-0.6B 关键配置
 

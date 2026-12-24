@@ -12,7 +12,7 @@ from unittest.mock import patch
 from probes.w6_performance import run
 from probes.w6_performance.attention_profile import capture_counters, replace_once
 from probes.w6_performance.lm_head_timing import read_timebase
-from scratchv.runtime import riscv_external as runtime
+from scratchv.llm.runtime import riscv_external as runtime
 
 
 MODES = ("5x4-bitwise", "5x4-bounded-output", "5x4-normal-output")

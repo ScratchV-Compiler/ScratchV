@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """题册：题名 → （用哪个 body，哪种数值，哪台机器）。"""
 
-from scratchv.backend.kernels.bodies import add, conv2d, fwht, matmul, reducesum, spgemm
+from scratchv.cup.bodies import add, conv2d, fwht, matmul, reducesum, spgemm
 
 BODIES = {
     'add': add,

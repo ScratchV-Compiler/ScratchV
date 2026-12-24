@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from tests.test_generation import Tokenizer
-from scratchv.runtime.kv_cache import KVCacheLayout
-from scratchv.runtime.riscv_session import SessionExecutable
-from scratchv.runtime.riscv_tensor import RiscVToolchain
+from scratchv.llm.runtime.kv_cache import KVCacheLayout
+from scratchv.llm.runtime.riscv_session import SessionExecutable
+from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_mode_selection_and_static_capacity(cli,tmp_path):
 
 @pytest.mark.parametrize('failure_phase', ['prefill', 'close'])
 def test_reuse_completion_and_failure_reports(cli,tmp_path,monkeypatch,failure_phase):
-    import scratchv.runtime.riscv_session as runtime
+    import scratchv.llm.runtime.riscv_session as runtime
     path=tmp_path/'old';path.mkdir();(path/'executable.json').write_text('{}')
     (path/'report.json').write_text(json.dumps({'executable_sha256':cli.sha256_file(path/'executable.json')}))
     policies=dict(matmul_policy='sequential',matmul_tile='1x4',matmul_rhs_layout='original',
@@ -110,7 +110,7 @@ def test_common_compiler_cli_exposes_v2_and_reports_outputs(tmp_path):
 def cached_runtime(cli, tmp_path, monkeypatch):
     """Exercise the real cached token loop with a tiny resident-session double."""
     from dataclasses import replace
-    import scratchv.runtime.riscv_session as runtime
+    import scratchv.llm.runtime.riscv_session as runtime
     from tests.test_w5_inference_cli import Tokenizer as FixtureTokenizer
 
     path = tmp_path / 'old'
@@ -277,7 +277,7 @@ def test_frozen_suite_rejects_contract_and_result_mismatches(cli, cached_runtime
     elif fault == 'budget':
         case['max_new_tokens'] = 7
     else:
-        import scratchv.runtime.cached_generation as generation
+        import scratchv.llm.runtime.cached_generation as generation
         original = generation.generate_cached
         def extra(*args, **kwargs):
             result = original(*args, **kwargs)
@@ -353,7 +353,7 @@ def test_optional_policies_require_their_arithmetic_configuration(cli, tmp_path,
 def test_build_routes_decode_policy_only_to_decode_and_reuses_one_bundle(
         cli, cached_runtime, tmp_path, monkeypatch):
     from scratchv.frontend.onnx_parser import ONNXParser
-    import scratchv.runtime.riscv_session as runtime
+    import scratchv.llm.runtime.riscv_session as runtime
     calls, built = [], []
     monkeypatch.setattr(ONNXParser, 'parse', lambda self, path, **kw: path)
     monkeypatch.setattr(cli, 'discover_toolchain', lambda *a: cached_runtime.exe.toolchain)

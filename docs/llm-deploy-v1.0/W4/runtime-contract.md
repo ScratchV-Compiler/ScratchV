@@ -2,7 +2,7 @@
 
 ## 权重与地址
 
-`scratchv/runtime/weight_bundle.py` 将生成 artifact 的有序 `external_weights` 与
+`scratchv/llm/runtime/weight_bundle.py` 将生成 artifact 的有序 `external_weights` 与
 `external_initializers` 写为 `manifest.json`、`weights.bin`。清单记录版本、小端、
 64 字节对齐、总字节数、SHA-256，以及每个张量的名称、dtype、shape、偏移和长度。
 模型原始分片另按 `probes/w1_qwen3_export/manifest.json` 校验；bundle 包含 IR literal，

@@ -5,14 +5,14 @@ import signal
 import threading
 import numpy as np
 import pytest
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType as D, Value
-from scratchv.runtime.kv_cache import KVCacheLayout
-from scratchv.runtime.riscv_session import (build_session, QemuSession,
+from scratchv.llm.runtime.kv_cache import KVCacheLayout
+from scratchv.llm.runtime.riscv_session import (build_session, QemuSession,
     save_session_executable, load_session_executable)
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.generation import GenerationCancelledError
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.generation import GenerationCancelledError
 
 
 def artifact(mode, layout, fail=False):

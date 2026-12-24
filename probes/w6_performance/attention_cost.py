@@ -15,7 +15,7 @@ import numpy as np
 from probes.w6_performance import attention_panel, run
 from probes.w6_performance.attention_profile import CASE, replace_once
 from probes.w6_performance.lm_head_timing import _SYMBOL, _TIMER, capture_ticks, read_timebase, read_timing, timing_address
-from scratchv.runtime import riscv_external
+from scratchv.llm.runtime import riscv_external
 
 
 MODES = ("stock", "matched", "extra-flw", "extra-fma")

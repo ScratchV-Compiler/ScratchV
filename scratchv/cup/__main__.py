@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """命令行入口::
 
-    python -m scratchv.backend.kernels --problem add-fp32 -o out.s
-    python -m scratchv.backend.kernels --list
+    python -m scratchv.cup --problem add-fp32 -o out.s
+    python -m scratchv.cup --list
 """
 
 import argparse
 import os
 
-from scratchv.backend.kernels.bodies import PROBLEMS
-from scratchv.backend.kernels.pipeline import build_program
+from scratchv.cup.bodies import PROBLEMS
+from scratchv.cup.pipeline import build_program
 
 
 def main(argv=None) -> int:

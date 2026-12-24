@@ -292,7 +292,7 @@ cost**，否则「结果对但慢一倍」会被判通过。
 ### 8.1 实际建成的（**以这一节为准**）
 
 ```
-scratchv/backend/kernels/
+scratchv/cup/
   KERNEL_ARCHITECTURE.md  USAGE.md  DEVELOPMENT.md  OPTIMIZATION.md
   __init__.py        包声明（必须有，否则 python -m 起不来）
   target.py          TargetDesc + TARGETS（rv32im / rv32imf）

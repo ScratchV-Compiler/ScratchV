@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """组装：题名 → 完整的 .s 文本。"""
 
-from scratchv.backend.kernels.bodies import BODIES, PROBLEMS
-from scratchv.backend.kernels.dtypes import POLICIES
-from scratchv.backend.kernels.target import TARGETS
+from scratchv.cup.bodies import BODIES, PROBLEMS
+from scratchv.cup.dtypes import POLICIES
+from scratchv.cup.target import TARGETS
 
 
 # ═══════════════════════════════════════════════════════════════════════════

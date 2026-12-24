@@ -19,7 +19,7 @@ from probes.w3_common import (new_output_dir, source_evidence, write_reports, sh
 from probes.w2_backend_ops.run import reference_case, interpret
 from probes.w2_qwen3_small.diagnostics import tensor_diff
 from scratchv.compiler import CompilerConfig, CompilerDriver
-from scratchv.runtime.riscv_tensor import (
+from scratchv.llm.runtime.riscv_tensor import (
     RiscVTensorExecutionError, RiscVTensorTimeoutError,
     build_riscv_tensor, discover_toolchain, run_riscv_tensor,
 )

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from scratchv.runtime.llm_inputs import prepare_inputs, QWEN3_VOCAB_SIZE
+from scratchv.llm.runtime.llm_inputs import prepare_inputs, QWEN3_VOCAB_SIZE
 
 CASE_NAMES = ("full_seed_0", "full_seed_42", "one_token", "short_17", "short_255",
               "changed_future", "changed_padding")

@@ -2,7 +2,7 @@
 from dataclasses import replace
 import re
 
-from scratchv.backend.tensor_c_codegen import TensorCArtifact
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact
 
 
 _COPY = r"""

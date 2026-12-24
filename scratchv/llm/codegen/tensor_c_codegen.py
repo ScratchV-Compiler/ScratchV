@@ -41,10 +41,10 @@ from typing import Mapping
 
 import numpy as np
 
-from scratchv.backend.tensor_c_lm_head import MAX_HIDDEN, VOCAB_BLOCK, vocab_blocked_kernel
-from scratchv.backend.tensor_c_attention import match_decode_attention, decode_attention_kernel
-from scratchv.backend.tensor_c_mean import TWO_FOUR_LANE_LAST_AXIS_C
-from scratchv.backend.tensor_c_nonlinear import (
+from scratchv.llm.codegen.tensor_c_lm_head import MAX_HIDDEN, VOCAB_BLOCK, vocab_blocked_kernel
+from scratchv.llm.codegen.tensor_c_attention import match_decode_attention, decode_attention_kernel
+from scratchv.llm.codegen.tensor_c_mean import TWO_FOUR_LANE_LAST_AXIS_C
+from scratchv.llm.codegen.tensor_c_nonlinear import (
     TRIG_REFERENCE_C, SIGMOID_REFERENCE_C, SOFTMAX_REFERENCE_C,
 )
 from scratchv.ir.types import DataType, OpCode, Program, Value

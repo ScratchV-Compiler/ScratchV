@@ -10,16 +10,16 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorSpec
 from scratchv.frontend.onnx_parser import ONNXParser
 from scratchv.ir.types import DataType
-from scratchv.runtime import qemu_generation as adapter
-from scratchv.runtime import riscv_external as runtime
-from scratchv.runtime.generation import GenerationCancelledError, generate
-from scratchv.runtime.llm_inputs import prepare_inputs
-from scratchv.runtime.qemu_generation import QemuForward
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime import qemu_generation as adapter
+from scratchv.llm.runtime import riscv_external as runtime
+from scratchv.llm.runtime.generation import GenerationCancelledError, generate
+from scratchv.llm.runtime.llm_inputs import prepare_inputs
+from scratchv.llm.runtime.qemu_generation import QemuForward
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 class SmallTokenizer:
@@ -378,7 +378,7 @@ def test_conversation_and_reused_backend_rollback_together_after_partial_turn(
     tmp_path, monkeypatch, error,
 ):
     pytest.importorskip("jinja2")
-    from scratchv.runtime.conversation import ChatMessage, Conversation
+    from scratchv.llm.runtime.conversation import ChatMessage, Conversation
 
     backend = QemuForward(abi_executable(), tmp_path / "runs")
     chat = Conversation(SmallTokenizer(),

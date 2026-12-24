@@ -41,7 +41,7 @@ def emit_command(problem: str, config: dict, defaults: dict) -> str:
     changed = [f'--set {key}={value}' for key, value in config.items()
                if value != defaults[key]]
     tail = (' ' + ' '.join(changed)) if changed else ''
-    return (f'python -m scratchv.backend.kernels.{problem}_tune '
+    return (f'python -m scratchv.cup.{problem}_tune '
             f'--emit {problem}.s{tail}')
 
 

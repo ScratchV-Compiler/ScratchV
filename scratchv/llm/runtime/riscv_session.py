@@ -626,7 +626,7 @@ def save_session_executable(executable, directory):
 
 
 def load_session_executable(path):
-    from scratchv.backend.tensor_c_codegen import TensorSpec
+    from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
     from scratchv.ir.types import DataType
     record = json.loads(Path(path).read_text())
     if record['schema']!='scratchv.kv-executable.v1':

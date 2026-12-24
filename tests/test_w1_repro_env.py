@@ -135,7 +135,7 @@ def test_dirty_checkout_is_explicit_and_optionally_fails(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("is_zig,version,ok", [(True, "0.14.1", True), (True, "0.15.0", False), (False, "clang 18", False)])
 def test_unvalidated_compiler_does_not_pass_reference_preflight(tmp_path, monkeypatch, is_zig, version, ok):
-    from scratchv.runtime import riscv_tensor
+    from scratchv.llm.runtime import riscv_tensor
     tools = SimpleNamespace(is_zig=is_zig, cc=("compiler",), qemu="qemu-system-riscv64")
     monkeypatch.setattr(riscv_tensor, "discover_toolchain", lambda **kwargs: tools)
     monkeypatch.setattr(riscv_tensor, "toolchain_versions", lambda tools: {"compiler": version})
@@ -145,7 +145,7 @@ def test_unvalidated_compiler_does_not_pass_reference_preflight(tmp_path, monkey
 
 @pytest.mark.parametrize("machines,cpus", [("pc Standard PC", "x86 qemu64"), ("virt ARM Virtual Machine", "cortex-a53\nmax"), ("virtual-prefix", "rv64-suffix")])
 def test_wrong_qemu_architecture_fails(tmp_path, monkeypatch, machines, cpus):
-    from scratchv.runtime import riscv_tensor
+    from scratchv.llm.runtime import riscv_tensor
     tools = SimpleNamespace(is_zig=True, cc=("zig",), qemu="wrong-qemu")
     monkeypatch.setattr(riscv_tensor, "discover_toolchain", lambda **kwargs: tools)
     monkeypatch.setattr(riscv_tensor, "toolchain_versions", lambda tools: {"compiler": "0.14.1"})
@@ -154,7 +154,7 @@ def test_wrong_qemu_architecture_fails(tmp_path, monkeypatch, machines, cpus):
 
 
 def test_non_emulator_tool_fails(tmp_path, monkeypatch):
-    from scratchv.runtime import riscv_tensor
+    from scratchv.llm.runtime import riscv_tensor
     tools = SimpleNamespace(is_zig=True, cc=("zig",), qemu="qemu-img")
     monkeypatch.setattr(riscv_tensor, "discover_toolchain", lambda **kwargs: tools)
     monkeypatch.setattr(riscv_tensor, "toolchain_versions", lambda tools: {"compiler": "0.14.1"})

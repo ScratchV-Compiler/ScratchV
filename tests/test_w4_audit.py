@@ -8,8 +8,8 @@ import pytest
 from probes.w3_common import sha256_file
 from probes.w3_qwen3_full.cases import input_cases
 from probes.w4_qwen3_full import audit, run
-from scratchv.runtime.riscv_external import FRAME, MAGIC
-from scratchv.runtime.riscv_tensor import pack_inputs
+from scratchv.llm.runtime.riscv_external import FRAME, MAGIC
+from scratchv.llm.runtime.riscv_tensor import pack_inputs
 
 
 @pytest.fixture(scope="module")

@@ -61,8 +61,8 @@ SAME 填充：`pad = K / 2`，输出空间尺寸与输入相同（H×W）。
 
 from dataclasses import dataclass, replace
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue
-from scratchv.backend.kernels.dtypes import mac_instrs
+from scratchv.cup.loopgen import prologue, epilogue
+from scratchv.cup.dtypes import mac_instrs
 
 
 @dataclass(frozen=True)

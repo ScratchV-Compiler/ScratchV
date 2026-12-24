@@ -24,9 +24,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from probes.w2_runtime_model.run import checked_inputs
-from scratchv.runtime.generation import generate
-from scratchv.runtime.llm_inputs import SEQ_LENGTH
-from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
+from scratchv.llm.runtime.generation import generate
+from scratchv.llm.runtime.llm_inputs import SEQ_LENGTH
+from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
 
 FIXTURE = Path(__file__).with_name("references.json")
 

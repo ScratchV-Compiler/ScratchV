@@ -44,7 +44,7 @@ def source_fingerprints():
              ROOT / "probes/w1_qwen3_export/run.py", ROOT / "probes/w1_qwen3_export/manifest.json",
              ROOT / "scratchv/frontend/onnx_parser.py", ROOT / "scratchv/ir/types.py",
              ROOT / "scratchv/ir/builder.py", ROOT / "scratchv/verification/ir_numpy_ops.py",
-             ROOT / "scratchv/runtime/riscv_tensor.py",
+             ROOT / "scratchv/llm/runtime/riscv_tensor.py",
              *sorted((ROOT / "scratchv/analysis").glob("*.py"))]
     return {p.relative_to(ROOT).as_posix(): artifacts.sha256(p) for p in files}
 
@@ -202,7 +202,7 @@ def worker_command(args):
 
 
 def launch_worker(args):
-    from scratchv.runtime.riscv_tensor import _run_process
+    from scratchv.llm.runtime.riscv_tensor import _run_process
     return _run_process(worker_command(args), cwd=ROOT, timeout=args.timeout)
 
 

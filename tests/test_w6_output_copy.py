@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from probes.w6_performance.output_copy import with_block_output
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
 from tests.test_tensor_c_external import host_cc, library, pointers

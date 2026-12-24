@@ -29,7 +29,7 @@ COPY probes ./probes
 # Reuse the project's frozen Python/Zig deployment environment.
 # Model/tokenizer assets and compiled artifacts are mounted at runtime.
 RUN python -m pip install --no-cache-dir -e ".[llm-deploy]" \
-    && python -c "from scratchv.runtime.riscv_tensor import discover_toolchain; discover_toolchain()" \
+    && python -c "from scratchv.llm.runtime.riscv_tensor import discover_toolchain; discover_toolchain()" \
     && qemu-system-riscv64 --version
 
 ENTRYPOINT ["python", "/opt/scratchv/scripts/run_inference.py"]

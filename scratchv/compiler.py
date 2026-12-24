@@ -620,7 +620,7 @@ class CompilerDriver:
 
             return IRPrinter(program).dump()
         if self.config.backend == "tensor-c":
-            from scratchv.backend.tensor_c_codegen import TensorCCodegen
+            from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 
             self.tensor_artifact = TensorCCodegen(
                 program, self.initializers,

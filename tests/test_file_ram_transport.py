@@ -11,15 +11,15 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.runtime import file_ram_transport as ram
-from scratchv.runtime.generation import GenerationCancelledError
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import plan_guest_memory, write_weight_bundle
-from scratchv.runtime.weight_transport import remove_transport
+from scratchv.llm.runtime import file_ram_transport as ram
+from scratchv.llm.runtime.generation import GenerationCancelledError
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import plan_guest_memory, write_weight_bundle
+from scratchv.llm.runtime.weight_transport import remove_transport
 from tests.test_riscv_external import artifact
 
 

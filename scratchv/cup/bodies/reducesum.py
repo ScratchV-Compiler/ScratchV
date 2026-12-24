@@ -12,8 +12,8 @@
 `.Lout` 而不是 `.Lret`（累加器要在那里写出去）。
 """
 
-from scratchv.backend.kernels.loopgen import prologue, epilogue, unrolled_loop
-from scratchv.backend.kernels.dtypes import zero_acc
+from scratchv.cup.loopgen import prologue, epilogue, unrolled_loop
+from scratchv.cup.dtypes import zero_acc
 
 
 def build(target, dtype, unroll: int = 1) -> list[str]:

@@ -191,7 +191,7 @@ def test_shell_pipeline_preserves_failure_instead_of_tee_success(bash, tmp_path,
 
 def _valid_report(tmp_path):
     sources = {}
-    for name in ("probes/w4_qwen3_full/run.py", "scratchv/runtime/riscv_external.py"):
+    for name in ("probes/w4_qwen3_full/run.py", "scratchv/llm/runtime/riscv_external.py"):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"# tiny CI gate source identity fixture\n")

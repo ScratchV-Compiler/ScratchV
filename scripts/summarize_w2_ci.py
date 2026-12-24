@@ -39,7 +39,7 @@ MAX_REPORT_BYTES = 64 * 1024 * 1024
 MAX_SUMMARY_BYTES = 64 * 1024
 
 FRONTEND_SOURCE = ROOT / "scratchv/frontend/onnx_parser.py"
-BACKEND_SOURCE = ROOT / "scratchv/backend/tensor_c_codegen.py"
+BACKEND_SOURCE = ROOT / "scratchv/llm/codegen/tensor_c_codegen.py"
 
 # Probe directories under --report-dir, in the order the chain runs.
 DIRECTORIES = ("w2-backend-ops", "w2-runtime", "w2-runtime-model",

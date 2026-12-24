@@ -6,9 +6,9 @@ from numbers import Integral
 import numpy as np
 import pytest
 
-from scratchv.runtime import generation
-from scratchv.runtime.generation import GenerationCancelledError, generate
-from scratchv.runtime.llm_inputs import SEQ_LENGTH
+from scratchv.llm.runtime import generation
+from scratchv.llm.runtime.generation import GenerationCancelledError, generate
+from scratchv.llm.runtime.llm_inputs import SEQ_LENGTH
 
 
 class Tokenizer:

@@ -14,10 +14,10 @@ import sys
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
-from scratchv.runtime.riscv_tensor import pack_inputs
+from scratchv.llm.runtime.riscv_tensor import pack_inputs
 
 
 def _builder(*parameters):
@@ -80,7 +80,7 @@ class RejectFrontend(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, RejectFrontend())
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 x = Value('semantic_input', shape=(2, 3))
 b = IRBuilder()
 b.new_function('handbuilt', [x])

@@ -4,18 +4,18 @@
 三条命令：::
 
     # 1) 只生成 .s（不需要任何外部工具）
-    python -m scratchv.backend.kernels.fwht_tune --emit fwht.s
+    python -m scratchv.cup.fwht_tune --emit fwht.s
 
     # 2) 测量：自己指定要测的 N（2 的幂）
-    python -m scratchv.backend.kernels.fwht_tune --measure \
+    python -m scratchv.cup.fwht_tune --measure \
         --sizes 64,256,1024 --set radix=16 --set unroll=8
 
     # 3) 测量：给区间，由本工具随机抽几个 N
-    python -m scratchv.backend.kernels.fwht_tune --measure \
+    python -m scratchv.cup.fwht_tune --measure \
         --size-range 64:2048 --count 5
 
     # 扫参数（按「逐点相对损失」排序）
-    python -m scratchv.backend.kernels.fwht_tune --sizes 64,256,1024 \
+    python -m scratchv.cup.fwht_tune --sizes 64,256,1024 \
         --sweep radix=4,8,16 --sweep unroll=4,8,16
 
 测量全部在本机完成：本包自己生成输入、编译、用 qemu 仿真、对答案、统计
@@ -32,11 +32,11 @@ import os
 import random
 from dataclasses import replace
 
-from scratchv.backend.kernels.bodies.fwht import FwhtConfig
-from scratchv.backend.kernels.pipeline import build_program
-from scratchv.backend.kernels.tuning import Bench, FwhtCase, regions
-from scratchv.backend.kernels.tuning.cases import fwht_random_cases
-from scratchv.backend.kernels.tuning.sweep import (emit_command,
+from scratchv.cup.bodies.fwht import FwhtConfig
+from scratchv.cup.pipeline import build_program
+from scratchv.cup.tuning import Bench, FwhtCase, regions
+from scratchv.cup.tuning.cases import fwht_random_cases
+from scratchv.cup.tuning.sweep import (emit_command,
                                                    parse_grid,
                                                    parse_overrides,
                                                    print_rows,
