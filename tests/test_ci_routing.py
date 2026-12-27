@@ -395,7 +395,7 @@ def test_real_scopes_follow_phase_packages(path, llm, w4):
     (["scratchv/llm/runtime/riscv_tensor.py", "scratchv/ir/types.py"], True),
     (["scratchv/ir/types.py"], True),
     (["scratchv/backend/instruction_select.py"], True),
-    (["scratchv/cup/bodies/fwht.py"], True),
+    (["scratchv/cup/bodies/fwht.py"], False),
     (["benchmarks/bench_runner.py"], True),
     (["tests/test_ir.py"], True),
     ([".github/workflows/ci.yml"], True),

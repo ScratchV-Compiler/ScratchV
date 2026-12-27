@@ -22,12 +22,13 @@ def is_docs_only_path(path: str) -> bool:
     return path in LIGHTWEIGHT_ROOT_DOCS or (path.startswith("docs/") and path.endswith(".md"))
 SHARED_PATHS = (".github/workflows/**", "scripts/ci_*", "scripts/summarize_ci.py", "tests/test_ci_*")
 # Changes confined to these paths do not need the phase-1 benchmark / Topic 06
-# measurement jobs. Cup paths are intentionally not listed (unchanged behavior).
+# measurement jobs. Cup code is self-contained and has no phase-1 benchmark dependency.
 PHASE1_SKIP_PATTERNS = (
     "docs/**",
     "probes/**",
     "assets/qwen3-0.6b/**",
     "scratchv/llm/**",
+    "scratchv/cup/**",
     "docker/llm-deploy/**",
     "tests/llm-deploy/**",
     "scripts/run_inference.py",

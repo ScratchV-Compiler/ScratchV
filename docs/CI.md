@@ -15,7 +15,7 @@
 
 ## 哪些改动会运行哪些检查
 
-- 普通代码 PR 运行通用测试和 Linux 文档检查；编译器 benchmark 与 Topic06 只在改动不是纯第 1.5 期专属路径时运行（`phase1` 输出）：只改 `scratchv/llm/**`、`probes/**`、第 1.5 期脚本/测试、`docker/llm-deploy/**` 等路径时会跳过，但仍运行 `test`；ScratchV 杯、第一期核心和共享配置改动保持运行 benchmark/Topic06。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
+- 普通代码 PR 运行通用测试和 Linux 文档检查；编译器 benchmark 与 Topic06 只在改动不是纯第 1.5 期专属路径时运行（`phase1` 输出）：只改 `scratchv/llm/**`、`probes/**`、第 1.5 期脚本/测试、`docker/llm-deploy/**` 等路径时会跳过，但仍运行 `test`；ScratchV 杯专属路径（`scratchv/cup/**`）同样跳过 benchmark/Topic06，第一期核心和共享配置改动保持运行。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
   - `llm`：`scratchv/llm/**`、`probes/**`、`assets/qwen3-0.6b/**`、部署入口脚本、测试与 `docker/llm-deploy/**`，加上共享核心（`scratchv/ir/**`、`scratchv/optimizer/**`、`scratchv/verification/**`、`frontend/onnx_parser.py`、`compiler.py`、`main.py`、`pass_manager.py`、`analysis/ir_verifier.py`）。
   - `w4`：`scratchv/llm/**`、W4/W5 相关探针/脚本/测试和同一组共享核心；`scratchv/cup/**` 与只在第一期使用的原生后端改动不再触发这两套部署检查。
   - 共享配置 `.github/workflows/**`、`scripts/ci_*`、`scripts/summarize_ci.py`、`tests/test_ci_*` 会同时选中两个 scope。
