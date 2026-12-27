@@ -42,7 +42,7 @@ def test_scope_and_acceptance_are_fail_closed_and_keep_all_required_dependencies
     data = workflow('ci.yml')
     jobs = data['jobs']
     assert jobs['scope']['outputs'] == {name: '${{ steps.scope.outputs.' + name + ' }}'
-                                       for name in ('llm', 'w4', 'docs_only')}
+                                       for name in ('llm', 'w4', 'docs_only', 'phase1')}
     checkout = jobs['scope']['steps'][0]
     assert checkout['with']['fetch-depth'] == '0'
     assert checkout['with']['persist-credentials'] == 'false'
@@ -190,7 +190,11 @@ def test_linux_reproduction_check_runs_without_a_path_filter():
     assert 'if' not in jobs['scope']
     for name in ('test', 'benchmark', 'topic06'):
         assert jobs[name]['needs'] == 'scope'
-        assert jobs[name]['if'] == "needs.scope.outputs.docs_only == 'false'"
+    assert jobs['test']['if'] == "needs.scope.outputs.docs_only == 'false'"
+    for name in ('benchmark', 'topic06'):
+        assert jobs[name]['if'] == (
+            "needs.scope.outputs.docs_only == 'false' && "
+            "(github.event_name != 'pull_request' || needs.scope.outputs.phase1 == 'true')")
     links = next(step for step in steps if step.get('name') == 'Check documentation links')
     assert 'if' not in links
     assert links['run'] == 'python3 scripts/check_docs_links.py'

@@ -21,6 +21,56 @@ LIGHTWEIGHT_ROOT_DOCS = {"README.md", "CONTRIBUTING.md", "CLAUDE.md"}
 def is_docs_only_path(path: str) -> bool:
     return path in LIGHTWEIGHT_ROOT_DOCS or (path.startswith("docs/") and path.endswith(".md"))
 SHARED_PATHS = (".github/workflows/**", "scripts/ci_*", "scripts/summarize_ci.py", "tests/test_ci_*")
+# Changes confined to these paths do not need the phase-1 benchmark / Topic 06
+# measurement jobs. Cup paths are intentionally not listed (unchanged behavior).
+PHASE1_SKIP_PATTERNS = (
+    "docs/**",
+    "probes/**",
+    "assets/qwen3-0.6b/**",
+    "scratchv/llm/**",
+    "docker/llm-deploy/**",
+    "tests/llm-deploy/**",
+    "scripts/run_inference.py",
+    "scripts/export_qwen3*.py",
+    "scripts/package_qwen3_kv_onnx.py",
+    "scripts/deploy_llm_container.sh",
+    "scripts/check_w*.py",
+    "scripts/summarize_w*.py",
+    "scripts/summarize_kv_ci.py",
+    "scripts/verify_w3_evidence.py",
+    "scripts/collect_w3_ci_evidence.py",
+    "scripts/package_w3_repro.py",
+    "scripts/run_w2_acceptance.py",
+    "scripts/run_w3_preparation.py",
+    "scripts/check_llm_deploy_docs.py",
+    "scripts/check_linux_repro_docs.py",
+    "scripts/check_w1_repro_env.py",
+    "scripts/check_w2_ci_results.py",
+    "scripts/check_w5_ci.py",
+    "scripts/check_w6_ci.py",
+    "tests/test_w1_*.py",
+    "tests/test_w2_*.py",
+    "tests/test_w3_*.py",
+    "tests/test_w4_*.py",
+    "tests/test_w5_*.py",
+    "tests/test_w6_*.py",
+    "tests/test_qwen3*.py",
+    "tests/test_tensor*.py",
+    "tests/test_riscv_tensor*.py",
+    "tests/test_generation.py",
+    "tests/test_conversation.py",
+    "tests/test_qemu_generation.py",
+    "tests/test_kv*.py",
+    "tests/test_llm_inputs.py",
+    "tests/test_riscv_mean_policy.py",
+    "tests/test_riscv_nonlinear_policy.py",
+    "tests/test_numeric_metrics.py",
+    "tests/test_numeric_summary.py",
+    "tests/qwen_artifacts.py",
+    "tests/test_qwen_artifact_selection.py",
+    "requirements/**",
+    ".gitattributes",
+)
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,13 +142,25 @@ def select_scopes(config: dict[str, list[str]], paths: list[str]) -> dict[str, b
     }
 
 
+def select_phase1(paths: list[str]) -> bool:
+    """Keep test coverage, but skip phase-1 benchmark jobs for LLM-only changes."""
+    if not paths:
+        return True
+    if any(matches_path(path, pattern) for path in paths for pattern in SHARED_PATHS):
+        return True
+    return not all(
+        any(matches_path(path, pattern) for pattern in PHASE1_SKIP_PATTERNS)
+        for path in paths
+    )
+
+
 def detect_scopes(root: Path, event_name: str, event_path: Path | None,
                   config_path: Path) -> tuple[dict[str, bool], int]:
     config = read_config(config_path)
     if event_name not in {"pull_request", "push", "schedule", "workflow_dispatch"}:
         raise ValueError("unsupported or missing GitHub event name")
     if event_name != "pull_request":
-        return dict.fromkeys((*SCOPES, "docs_only"), False), 0
+        return dict.fromkeys((*SCOPES, "docs_only", "phase1"), False), 0
     if event_path is None:
         raise ValueError("GITHUB_EVENT_PATH is required for pull requests")
     base, head = pr_commits(event_path)
@@ -107,6 +169,7 @@ def detect_scopes(root: Path, event_name: str, event_path: Path | None,
     selected["docs_only"] = bool(paths) and not any(selected.values()) and all(
         is_docs_only_path(path) for path in paths
     )
+    selected["phase1"] = False if selected["docs_only"] else select_phase1(paths)
     return selected, len(paths)
 
 

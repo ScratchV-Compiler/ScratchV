@@ -77,7 +77,7 @@ def test_real_diff_includes_rename_source_deletion_and_space_names(repository):
     assert set(paths) == {"scratchv/delete.py", "docs/old.md", "moved outside docs.md",
                           "unrelated name with spaces.txt"}
     assert scope.detect_scopes(root, "pull_request", event, config) == (
-        {"llm": True, "w4": False, "docs_only": False}, 4)
+        {"llm": True, "w4": False, "docs_only": False, "phase1": True}, 4)
 
 
 def test_merge_base_diff_excludes_base_branch_only_changes(repository):
@@ -89,7 +89,7 @@ def test_merge_base_diff_excludes_base_branch_only_changes(repository):
     head = commit(root, "PR branch")
     set_event(event, advanced_base, head)
     assert scope.detect_scopes(root, "pull_request", event, config) == (
-        {"llm": False, "w4": False, "docs_only": True}, 1)
+        {"llm": False, "w4": False, "docs_only": True, "phase1": False}, 1)
 
 
 @pytest.mark.parametrize("path,expected", [
@@ -133,7 +133,7 @@ def test_non_pr_never_activates_scopes_or_needs_event(repository, event_name):
     root, _, config, event = repository
     event.write_text("invalid JSON", encoding="utf-8")
     assert scope.detect_scopes(root, event_name, event, config) == (
-        {"llm": False, "w4": False, "docs_only": False}, 0)
+        {"llm": False, "w4": False, "docs_only": False, "phase1": False}, 0)
 
 
 @pytest.mark.parametrize("event_name", ["pull_request_target", "", "unexpected", "pull_request\n"])
@@ -203,7 +203,7 @@ def test_cli_writes_only_boolean_scopes_and_count(repository, monkeypatch, capsy
     output = root.parent / "github-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     assert scope.main() == 0
-    assert output.read_text(encoding="utf-8") == "llm=true\nw4=false\ndocs_only=false\n"
+    assert output.read_text(encoding="utf-8") == "llm=true\nw4=false\ndocs_only=false\nphase1=true\n"
     captured = capsys.readouterr()
     assert "Changed path count: 1" in captured.out
     assert "private" not in captured.out and not captured.err
@@ -249,6 +249,7 @@ def successful_jobs(*, requested=True, w4=False):
     results = {name: {"result": "success"} for name in summary.REQUIRED}
     results["scope"]["outputs"] = {name: str(requested).lower() for name in ("llm", "w4")}
     results["scope"]["outputs"]["docs_only"] = "false"
+    results["scope"]["outputs"]["phase1"] = "true"
     if not w4:
         results["scope"]["outputs"]["w4"] = "false"
     for name in ("llm", *(("w4",) if w4 else ())):
@@ -383,11 +384,54 @@ def test_real_scopes_follow_phase_packages(path, llm, w4):
     assert selected == {"llm": llm, "w4": w4}
 
 
+@pytest.mark.parametrize("paths,expected", [
+    (["scratchv/llm/runtime/riscv_tensor.py"], False),
+    (["probes/w5_generation/run.py"], False),
+    (["docs/llm-deploy-v1.0/W5/README.md"], False),
+    (["scripts/run_inference.py"], False),
+    (["scripts/export_qwen3_kv_onnx.py"], False),
+    (["tests/test_w5_ci.py"], False),
+    (["scratchv/llm/runtime/riscv_tensor.py", "docs/llm-deploy-v2.0/README.md"], False),
+    (["scratchv/llm/runtime/riscv_tensor.py", "scratchv/ir/types.py"], True),
+    (["scratchv/ir/types.py"], True),
+    (["scratchv/backend/instruction_select.py"], True),
+    (["scratchv/cup/bodies/fwht.py"], True),
+    (["benchmarks/bench_runner.py"], True),
+    (["tests/test_ir.py"], True),
+    ([".github/workflows/ci.yml"], True),
+    ([], True),
+])
+def test_phase1_scope_skips_only_llm_specific_changes(paths, expected):
+    assert scope.select_phase1(paths) is expected
+
+
+def test_llm_only_pr_skips_phase1_benchmarks_but_keeps_test():
+    jobs = successful_jobs(requested=False, w4=True)
+    jobs["scope"]["outputs"]["llm"] = "true"
+    jobs["scope"]["outputs"]["phase1"] = "false"
+    jobs["llm"]["result"] = "success"
+    for key in ("benchmark", "topic06"):
+        jobs[key]["result"] = "skipped"
+    text, passed = summary.render_summary(jobs)
+    assert passed and "| benchmark | NOT RUN | Not requested |" in text
+    assert "| topic06 | NOT RUN | Not requested |" in text
+    assert "| test | PASS | Required |" in text
+    broken = dict(jobs)
+    broken["test"] = {"result": "success"}
+    assert summary.render_summary(broken)[1]
+    jobs["benchmark"]["result"] = "failure"
+    assert not summary.render_summary(jobs)[1]
+    jobs["benchmark"]["result"] = "skipped"
+    del jobs["scope"]["outputs"]["phase1"]
+    assert not summary.render_summary(jobs)[1]
+
+
 def test_docs_summary_requires_all_document_checks_and_expected_skips():
     from copy import deepcopy
 
     jobs = successful_jobs(requested=False, w4=True)
     jobs["scope"]["outputs"]["docs_only"] = "true"
+    jobs["scope"]["outputs"]["phase1"] = "false"
     for key in ("test", "benchmark", "topic06"):
         jobs[key]["result"] = "skipped"
     text, passed = summary.render_summary(jobs)
