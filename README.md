@@ -131,7 +131,7 @@ ScratchV/
 ├── models/                    CNN 测试模型
 ├── benchmark_reports/         性能基线与历史报告
 ├── .github/                   CI workflows 与 AI code review
-└── README.md Makefile pyproject.toml setup.py ci_models.json CONTRIBUTING.md CHANGELOG.md CLAUDE.md LICENSE THIRD_PARTY_NOTICES.txt .gitignore .gitattributes .pre-commit-config.yaml
+└── README.md Makefile pyproject.toml setup.py CONTRIBUTING.md CHANGELOG.md CLAUDE.md LICENSE THIRD_PARTY_NOTICES.txt .gitignore .gitattributes .pre-commit-config.yaml
 ```
 
 `output/`、`.venv/`、`__pycache__/` 等是本地生成或缓存目录，不入库。

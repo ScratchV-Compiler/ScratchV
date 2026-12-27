@@ -121,7 +121,7 @@ bench-tinyfive:
 bench-ci:
 	@mkdir -p benchmark_reports
 	$(PY) scratchv/ci/ci_benchmark.py \
-		--model-registry ci_models.json \
+		--model-registry benchmarks/ci_models.json \
 		--output-dir benchmark_reports/ \
 		--html dashboard.html \
 		--json-out ci_data.json \
