@@ -169,12 +169,13 @@ def test_single_scheduled_entry_dispatches_w3_w4_w6():
     assert set(nightly['on']) == {'schedule', 'workflow_dispatch'}
     uses = {job.get('uses') for job in nightly['jobs'].values() if 'uses' in job}
     assert uses == {
+        './.github/workflows/llm-deploy.yml',
         './.github/workflows/w3-nightly.yml',
         './.github/workflows/w4-nightly.yml',
         './.github/workflows/w6-performance.yml',
     }
-    assert set(nightly['jobs']['summary']['needs']) == {'w3', 'w4', 'w6'}
-    for name in ('w3-nightly.yml', 'w4-nightly.yml', 'w6-performance.yml'):
+    assert set(nightly['jobs']['summary']['needs']) == {'llm', 'w3', 'w4', 'w6'}
+    for name in ('llm-deploy.yml', 'w3-nightly.yml', 'w4-nightly.yml', 'w6-performance.yml'):
         assert 'schedule' not in workflow(name)['on']
     w6 = workflow('llm-deploy.yml')
     assert w6['on']['workflow_dispatch']['inputs']['run_w6_validation']['default'] == 'false'

@@ -31,7 +31,7 @@
 | [ci.yml](../.github/workflows/ci.yml) | 普通 PR 总入口、benchmark、总验收和主干 Pages 发布 |
 | [topic06-benchmark.yml](../.github/workflows/topic06-benchmark.yml) | 第一期 DSL 案例的编译、执行和报告 |
 | [llm-deploy.yml](../.github/workflows/llm-deploy.yml) | 第 1.5 期总入口：PR 跑 W1/W2；手动可显式选择 W3/W4/W5/W6，并输出完整验证摘要 |
-| [llm-nightly.yml](../.github/workflows/llm-nightly.yml) | 唯一总定时入口：按仓库变量分派 W3、W4、W6 三套夜间验证并汇总 |
+| [llm-nightly.yml](../.github/workflows/llm-nightly.yml) | 唯一总定时入口：始终运行 W1/W2 部署检查，并按仓库变量分派 W3、W4、W6 三套夜间验证并汇总 |
 | [w3-preparation.yml](../.github/workflows/w3-preparation.yml) | W3 准备检查、子图和相关单测（可复用/手动） |
 | [w3-full-numeric.yml](../.github/workflows/w3-full-numeric.yml) | 完整模型 IR 与 ONNX Runtime 的数值对比（可复用/手动） |
 | [w3-nightly.yml](../.github/workflows/w3-nightly.yml) | 组合 W3 两个任务，要求都成功；由 `llm-nightly.yml` 或手动调用 |

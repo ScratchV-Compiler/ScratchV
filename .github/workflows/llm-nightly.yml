@@ -18,6 +18,9 @@ concurrency:
   group: llm-nightly-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  llm:
+    name: W1/W2 + ONNX/frontend
+    uses: ./.github/workflows/llm-deploy.yml
   w3:
     name: W3 nightly
     uses: ./.github/workflows/w3-nightly.yml
@@ -31,7 +34,7 @@ jobs:
       mode: ${{ github.event_name == 'schedule' && 'full' || inputs.w6_mode }}
   summary:
     if: ${{ always() }}
-    needs: [w3, w4, w6]
+    needs: [llm, w3, w4, w6]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -39,6 +42,7 @@ jobs:
       W3_ENABLED: ${{ vars.W3_NIGHTLY_ENABLED }}
       W4_ENABLED: ${{ vars.W4_NIGHTLY_ENABLED }}
       W6_ENABLED: ${{ vars.W6_NIGHTLY_ENABLED }}
+      LLM_RESULT: ${{ needs.llm.result }}
       W3_RESULT: ${{ needs.w3.result }}
       W4_RESULT: ${{ needs.w4.result }}
       W6_RESULT: ${{ needs.w6.result }}
@@ -50,6 +54,7 @@ jobs:
             printf '## LLM nightly validation\n\n'
             printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
             printf '| Suite | Enabled | Result |\n| --- | --- | --- |\n'
+            printf '| LLM (W1/W2) | yes | %s |\n' "$LLM_RESULT"
             printf '| W3 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W3_ENABLED,,}" = true ] && echo yes || echo no)" "$W3_RESULT"
             printf '| W4 | %s | %s |\n' "$([ "${W4_ENABLED,,}" = true ] && echo yes || echo no)" "$W4_RESULT"
             printf '| W6 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W6_ENABLED,,}" = true ] && echo yes || echo no)" "$W6_RESULT"
@@ -57,8 +62,10 @@ jobs:
           python3 - <<'PY'
           import os
           failures = []
-          for name in ("W3", "W4", "W6"):
-              if name == "W4":
+          for name in ("LLM", "W3", "W4", "W6"):
+              if name == "LLM":
+                  enabled = True
+              elif name == "W4":
                   enabled = os.environ.get("W4_ENABLED", "").casefold() == "true"
               else:
                   enabled = (os.environ.get("EVENT_NAME") == "workflow_dispatch"

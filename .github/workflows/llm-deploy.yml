@@ -26,9 +26,6 @@ on:
         type: boolean
         required: false
         default: false
-  schedule:
-    # Nightly, off the hour: 19:23 UTC = 03:23 北京时间.
-    - cron: '23 19 * * *'
   workflow_dispatch:
     inputs:
       run_w3_validation:

@@ -133,7 +133,7 @@ def test_non_pr_never_activates_scopes_or_needs_event(repository, event_name):
     root, _, config, event = repository
     event.write_text("invalid JSON", encoding="utf-8")
     assert scope.detect_scopes(root, event_name, event, config) == (
-        {"llm": False, "w4": False, "docs_only": False, "phase1": False}, 0)
+        {"llm": False, "w4": False, "docs_only": False, "phase1": True}, 0)
 
 
 @pytest.mark.parametrize("event_name", ["pull_request_target", "", "unexpected", "pull_request\n"])

@@ -160,7 +160,9 @@ def detect_scopes(root: Path, event_name: str, event_path: Path | None,
     if event_name not in {"pull_request", "push", "schedule", "workflow_dispatch"}:
         raise ValueError("unsupported or missing GitHub event name")
     if event_name != "pull_request":
-        return dict.fromkeys((*SCOPES, "docs_only", "phase1"), False), 0
+        selected = dict.fromkeys((*SCOPES, "docs_only"), False)
+        selected["phase1"] = True
+        return selected, 0
     if event_path is None:
         raise ValueError("GITHUB_EVENT_PATH is required for pull requests")
     base, head = pr_commits(event_path)
