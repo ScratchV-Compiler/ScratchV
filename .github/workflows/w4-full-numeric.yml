@@ -1,4 +1,4 @@
-name: W4 and W5 RV64 validation
+name: LLM full validation (W4/W5)
 
 on:
   workflow_dispatch:

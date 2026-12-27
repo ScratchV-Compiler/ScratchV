@@ -22,9 +22,6 @@ on:
         type: string
         required: false
         default: full_seed_0
-  schedule:
-    # 04:43 Asia/Shanghai. No expensive job runs without repository opt-in.
-    - cron: '43 20 * * *'
 
 permissions:
   contents: read

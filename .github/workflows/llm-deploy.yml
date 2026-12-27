@@ -1,4 +1,4 @@
-name: LLM Deploy v1.0
+name: LLM Deploy (Phase 1.5)
 
 # CI for the Qwen3-0.6B-on-RISC-V project (docs/llm-deploy-v1.0/).
 #
@@ -61,6 +61,20 @@ on:
           - changed_future
           - changed_padding
 
+      run_w6_validation:
+        description: Also run W6 performance and numeric checks
+        type: boolean
+        required: false
+        default: false
+      w6_mode:
+        description: W6 measurement scope when requested
+        type: choice
+        required: false
+        default: small
+        options:
+          - small
+          - full
+
 permissions:
   contents: read
 
@@ -84,13 +98,15 @@ jobs:
           W5_REQUESTED: ${{ inputs.run_w5_validation }}
           W3_REQUESTED: ${{ inputs.run_w3_validation }}
           W4_REQUESTED: ${{ inputs.run_w4_validation }}
+          W6_REQUESTED: ${{ inputs.run_w6_validation }}
         run: |
           python3 - <<'PY'
           import os
           selected = lambda name: os.environ.get(name, "").casefold() == "true"
           if selected("W5_REQUESTED") and (os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch"
-                                          or selected("W3_REQUESTED") or selected("W4_REQUESTED")):
-              raise SystemExit("W5 requires a manual W5-only run; disable W3 and W4 selections")
+                                          or selected("W3_REQUESTED") or selected("W4_REQUESTED")
+                                          or selected("W6_REQUESTED")):
+              raise SystemExit("W5 requires a manual W5-only run; disable W3, W4 and W6 selections")
           PY
 
   w5-validation:
@@ -116,10 +132,18 @@ jobs:
       run_full: true
       case: ${{ inputs.w4_case || 'full_seed_0' }}
 
+  w6-validation:
+    needs: validation-selection
+    name: "W6 / explicit performance and numeric checks"
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_w6_validation && !inputs.run_w5_validation }}
+    uses: ./.github/workflows/w6-performance.yml
+    with:
+      mode: ${{ inputs.w6_mode || 'small' }}
+
   llm-deploy:
     needs: validation-selection
     if: ${{ !inputs.run_w5_validation }}
-    name: "LLM Deploy v1.0 / W1 + W2"
+    name: "LLM Deploy (Phase 1.5) / W1 + W2"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -777,8 +801,8 @@ jobs:
         run: python3 scripts/check_w2_ci_results.py
 
   full-validation-summary:
-    name: W3/W4/W5 full validation summary
-    needs: [validation-selection, w3-validation, w4-validation, w5-validation, llm-deploy, full-qwen3-onnx, full-qwen3-frontend]
+    name: W3/W4/W5/W6 full validation summary
+    needs: [validation-selection, w3-validation, w4-validation, w5-validation, w6-validation, llm-deploy, full-qwen3-onnx, full-qwen3-frontend]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -788,6 +812,7 @@ jobs:
           W3_REQUESTED: ${{ inputs.run_w3_validation }}
           W4_REQUESTED: ${{ inputs.run_w4_validation }}
           W5_REQUESTED: ${{ inputs.run_w5_validation }}
+          W6_REQUESTED: ${{ inputs.run_w6_validation }}
           JOB_RESULTS: ${{ toJSON(needs) }}
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -800,14 +825,15 @@ jobs:
               "W3": ("Preparation and seven full IR cases", "`w3-preparation-reports`, `w3-full-numeric-reports`"),
               "W4": ("One full RV64 forward and output audit", "`w4-full-reports-*`, `w4-full-raw-*`"),
               "W5": ("Three prompts in a clean container, 24 forwards", "`w5-generation-reports-*`"),
+              "W6": ("Dense/Attention/LM Head/full forward measurements", "`w6-*-<run_id>-<attempt>`"),
           }
           requested = {stage for stage in scopes
                        if manual and os.environ.get(stage + "_REQUESTED", "").lower() == "true"}
           selection_ok = results.get("validation-selection") == "success"
-          other_jobs = ("llm-deploy", "full-qwen3-onnx", "full-qwen3-frontend", "w3-validation", "w4-validation")
+          other_jobs = ("llm-deploy", "full-qwen3-onnx", "full-qwen3-frontend", "w3-validation", "w4-validation", "w6-validation")
           conflicts = [job for job in other_jobs if results.get(job) != "skipped"] if "W5" in requested else []
 
-          print("## W3/W4/W5 full validation\n")
+          print("## W3/W4/W5/W6 full validation\n")
           print("| Stage | Coverage | Requested | Job result | Status | Artifact names (when produced) |")
           print("| --- | --- | --- | --- | --- | --- |")
           success = selection_ok

@@ -503,7 +503,9 @@ def test_w1_w3_handoff_is_bounded_and_uses_the_same_commit():
     assert trigger["branches"] == ["main"]
     assert "paths" not in trigger and "paths-ignore" not in trigger
     paths = json.loads((ROOT / "scripts/ci_scopes.json").read_text())["w4"]
-    assert "scratchv/**" in paths and "probes/w3_qwen3_full/**" in paths
+    assert "scratchv/llm/**" in paths and "scratchv/ir/**" in paths
+    assert "scratchv/cup/**" not in paths and "scratchv/**" not in paths
+    assert "probes/w3_qwen3_full/**" in paths
     assert ".github/workflows/w4-nightly.yml" in paths
     assert "scripts/summarize_w4_ci.py" in paths and "tests/test_w4*.py" in paths
     for name in ("unit", "full-numeric"):
@@ -517,7 +519,7 @@ def test_w1_w3_handoff_is_bounded_and_uses_the_same_commit():
                                                ("true", True), ("TRUE", True)])
 def test_nightly_all_entries_require_explicit_repository_opt_in(event, enabled, expected):
     data = workflow(NIGHTLY_PATH)
-    assert set(data["on"]) == {"schedule", "workflow_dispatch", "workflow_call"}
+    assert set(data["on"]) == {"workflow_dispatch", "workflow_call"}
     full = data["jobs"]["full-numeric"]
     assert full["if"] == "${{ vars.W4_NIGHTLY_ENABLED == 'true' && github.event_name != 'pull_request' }}"
     guard, event_guard = full["if"].removeprefix("${{").removesuffix("}}").split("&&")
@@ -526,7 +528,7 @@ def test_nightly_all_entries_require_explicit_repository_opt_in(event, enabled, 
     assert allowed is (expected and event != "pull_request")
     assert full["uses"] == "./.github/workflows/w4-full-numeric.yml"
     assert full["with"] == {"run_full": "true", "case": "${{ inputs.case || 'full_seed_0' }}"}
-    assert event in data["on"] or event == "pull_request"  # A reusable caller retains its event.
+    assert event in data["on"] or event in {"pull_request", "schedule"}  # A reusable caller retains its event.
     for trigger in ("workflow_call", "workflow_dispatch"):
         assert data["on"][trigger]["inputs"]["case"]["default"] == "full_seed_0"
     assert "all" not in data["on"]["workflow_dispatch"]["inputs"]["case"]["options"]

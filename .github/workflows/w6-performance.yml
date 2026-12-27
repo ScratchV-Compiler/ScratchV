@@ -1,5 +1,12 @@
 name: W6 performance and numeric checks
 on:
+  workflow_call:
+    inputs:
+      mode:
+        description: "small: Dense and Attention; full: also measure LM Head and full_seed_0"
+        type: string
+        required: false
+        default: small
   workflow_dispatch:
     inputs:
       mode:
@@ -7,8 +14,6 @@ on:
         type: choice
         options: [small, full]
         default: small
-  schedule:
-    - cron: "17 21 * * *"
 
 permissions:
   contents: read

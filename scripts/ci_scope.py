@@ -13,12 +13,13 @@ import sys
 
 
 SCOPES = ("llm", "w4")
-# List ordinary reader guides explicitly. New paths keep the full test suite.
-LIGHTWEIGHT_DOCS = {
-    "README.md", "CONTRIBUTING.md", "docs/INDEX.md",
-    "docs/guide/01-编译器概念入门.md", "docs/guide/03-指标解读指南.md",
-    "docs/guide/04-故障排除FAQ.md",
-}
+# Markdown documentation never needs the compiler/deployment suites; the
+# scope job always runs the documentation and Bash checks itself.
+LIGHTWEIGHT_ROOT_DOCS = {"README.md", "CONTRIBUTING.md", "CLAUDE.md"}
+
+
+def is_docs_only_path(path: str) -> bool:
+    return path in LIGHTWEIGHT_ROOT_DOCS or (path.startswith("docs/") and path.endswith(".md"))
 SHARED_PATHS = (".github/workflows/**", "scripts/ci_*", "scripts/summarize_ci.py", "tests/test_ci_*")
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,7 +104,9 @@ def detect_scopes(root: Path, event_name: str, event_path: Path | None,
     base, head = pr_commits(event_path)
     paths = changed_paths(root, base, head)
     selected = select_scopes(config, paths)
-    selected["docs_only"] = bool(paths) and not any(selected.values()) and LIGHTWEIGHT_DOCS.issuperset(paths)
+    selected["docs_only"] = bool(paths) and not any(selected.values()) and all(
+        is_docs_only_path(path) for path in paths
+    )
     return selected, len(paths)
 
 

@@ -60,7 +60,10 @@ def test_scopes_keep_required_frontend_coverage_and_no_dead_scope():
     # Every configured scope must name a job in ci.yml, so a removed check
     # cannot leave a selector behind that nothing consumes.
     assert set(scopes) == {'llm', 'w4'}
-    assert {'scratchv/**', 'probes/**', 'requirements/**'} <= set(scopes['llm'])
+    assert {'scratchv/llm/**', 'probes/**', 'requirements/**'} <= set(scopes['llm'])
+    assert 'scratchv/ir/**' in scopes['llm'] and 'scratchv/ir/**' in scopes['w4']
+    assert all('scratchv/**' not in paths for paths in scopes.values())
+    assert all('scratchv/cup/**' not in paths for paths in scopes.values())
     assert bool(scopes['w4']) == (WORKFLOWS / 'w4-full-numeric.yml').exists()
 
 
@@ -100,29 +103,33 @@ def test_the_w1_w2_job_writes_no_step_summary():
 
 
 @pytest.mark.parametrize("event,requested,changes,statuses", [
-    ("pull_request", (), {}, ("NOT RUN", "NOT RUN", "NOT RUN")),
-    ("schedule", ("W4",), {}, ("NOT RUN", "NOT RUN", "NOT RUN")),
+    ("pull_request", (), {}, ("NOT RUN", "NOT RUN", "NOT RUN", "NOT RUN")),
+    ("schedule", ("W4",), {}, ("NOT RUN", "NOT RUN", "NOT RUN", "NOT RUN")),
     ("workflow_dispatch", ("W3", "W4"), {"w3-validation": "success", "w4-validation": "success"},
-     ("PASS", "PASS", "NOT RUN")),
-    ("workflow_dispatch", ("W3",), {}, ("FAIL", "NOT RUN", "NOT RUN")),
-    ("workflow_dispatch", ("W4",), {"w4-validation": "failure"}, ("NOT RUN", "FAIL", "NOT RUN")),
-    ("workflow_dispatch", ("W4",), {"w4-validation": "cancelled"}, ("NOT RUN", "FAIL", "NOT RUN")),
-    ("pull_request", (), {"w4-validation": "success"}, ("NOT RUN", "FAIL", "NOT RUN")),
-    ("workflow_dispatch", ("W5",), {"w5-validation": "success"}, ("NOT RUN", "NOT RUN", "PASS")),
-    ("workflow_dispatch", ("W5",), {}, ("NOT RUN", "NOT RUN", "FAIL")),
-    ("workflow_dispatch", ("W5",), {"w5-validation": "cancelled"}, ("NOT RUN", "NOT RUN", "FAIL")),
-    ("workflow_dispatch", ("W5",), {"validation-selection": "failure"}, ("FAIL", "FAIL", "FAIL")),
+     ("PASS", "PASS", "NOT RUN", "NOT RUN")),
+    ("workflow_dispatch", ("W3",), {}, ("FAIL", "NOT RUN", "NOT RUN", "NOT RUN")),
+    ("workflow_dispatch", ("W4",), {"w4-validation": "failure"}, ("NOT RUN", "FAIL", "NOT RUN", "NOT RUN")),
+    ("workflow_dispatch", ("W4",), {"w4-validation": "cancelled"}, ("NOT RUN", "FAIL", "NOT RUN", "NOT RUN")),
+    ("pull_request", (), {"w4-validation": "success"}, ("NOT RUN", "FAIL", "NOT RUN", "NOT RUN")),
+    ("workflow_dispatch", ("W5",), {"w5-validation": "success"}, ("NOT RUN", "NOT RUN", "PASS", "NOT RUN")),
+    ("workflow_dispatch", ("W5",), {}, ("NOT RUN", "NOT RUN", "FAIL", "NOT RUN")),
+    ("workflow_dispatch", ("W5",), {"w5-validation": "cancelled"}, ("NOT RUN", "NOT RUN", "FAIL", "NOT RUN")),
+    ("workflow_dispatch", ("W5",), {"validation-selection": "failure"}, ("FAIL", "FAIL", "FAIL", "FAIL")),
     ("workflow_dispatch", ("W5",), {"w5-validation": "success", "llm-deploy": "success"},
-     ("NOT RUN", "NOT RUN", "FAIL")),
+     ("NOT RUN", "NOT RUN", "FAIL", "NOT RUN")),
     ("workflow_dispatch", ("W5",), {"w5-validation": "success", "full-qwen3-onnx": "failure"},
-     ("NOT RUN", "NOT RUN", "FAIL")),
+     ("NOT RUN", "NOT RUN", "FAIL", "NOT RUN")),
     ("workflow_dispatch", ("W5",), {"w5-validation": "success", "full-qwen3-frontend": "cancelled"},
-     ("NOT RUN", "NOT RUN", "FAIL")),
+     ("NOT RUN", "NOT RUN", "FAIL", "NOT RUN")),
     ("workflow_dispatch", ("W5",), {"w5-validation": "success", "w3-validation": "success"},
-     ("FAIL", "NOT RUN", "FAIL")),
+     ("FAIL", "NOT RUN", "FAIL", "NOT RUN")),
     ("workflow_dispatch", ("W5",), {"w5-validation": "success", "w4-validation": "success"},
-     ("NOT RUN", "FAIL", "FAIL")),
-    ("pull_request", (), {"w3-validation": None}, ("FAIL", "NOT RUN", "NOT RUN")),
+     ("NOT RUN", "FAIL", "FAIL", "NOT RUN")),
+    ("workflow_dispatch", ("W5",), {"w5-validation": "success", "w6-validation": "success"},
+     ("NOT RUN", "NOT RUN", "FAIL", "FAIL")),
+    ("pull_request", (), {"w3-validation": None}, ("FAIL", "NOT RUN", "NOT RUN", "NOT RUN")),
+    ("workflow_dispatch", ("W6",), {"w6-validation": "success"}, ("NOT RUN", "NOT RUN", "NOT RUN", "PASS")),
+    ("workflow_dispatch", ("W6",), {}, ("NOT RUN", "NOT RUN", "NOT RUN", "FAIL")),
 ])
 def test_full_validation_summary(event, requested, changes, statuses, tmp_path):
     import os
@@ -132,10 +139,10 @@ def test_full_validation_summary(event, requested, changes, statuses, tmp_path):
     assert job["if"] == "always()" and len(job["steps"]) == 1
     assert set(job["needs"]) == {
         "validation-selection", "llm-deploy", "full-qwen3-onnx", "full-qwen3-frontend",
-        "w3-validation", "w4-validation", "w5-validation",
+        "w3-validation", "w4-validation", "w5-validation", "w6-validation",
     }
     step = job["steps"][0]
-    stages = ("W3", "W4", "W5")
+    stages = ("W3", "W4", "W5", "W6")
     assert step["env"] == {"JOB_RESULTS": "${{ toJSON(needs) }}",
                           **{f"{stage}_REQUESTED": "${{ inputs.run_" + stage.lower() + "_validation }}"
                              for stage in stages}}
@@ -155,6 +162,25 @@ def test_full_validation_summary(event, requested, changes, statuses, tmp_path):
         actual = results.get(stage.lower() + "-validation", {}).get("result", "missing")
         assert f"| {actual} | **{expected}** |" in row
         assert row.endswith("— |") == (actual in ("skipped", "missing"))
+
+
+def test_single_scheduled_entry_dispatches_w3_w4_w6():
+    nightly = workflow('llm-nightly.yml')
+    assert set(nightly['on']) == {'schedule', 'workflow_dispatch'}
+    uses = {job.get('uses') for job in nightly['jobs'].values() if 'uses' in job}
+    assert uses == {
+        './.github/workflows/w3-nightly.yml',
+        './.github/workflows/w4-nightly.yml',
+        './.github/workflows/w6-performance.yml',
+    }
+    assert set(nightly['jobs']['summary']['needs']) == {'w3', 'w4', 'w6'}
+    for name in ('w3-nightly.yml', 'w4-nightly.yml', 'w6-performance.yml'):
+        assert 'schedule' not in workflow(name)['on']
+    w6 = workflow('llm-deploy.yml')
+    assert w6['on']['workflow_dispatch']['inputs']['run_w6_validation']['default'] == 'false'
+    job = w6['jobs']['w6-validation']
+    assert job['uses'] == './.github/workflows/w6-performance.yml'
+    assert workflow('w6-performance.yml')['on']['workflow_call']['inputs']['mode']['default'] == 'small'
 
 
 def test_linux_reproduction_check_runs_without_a_path_filter():

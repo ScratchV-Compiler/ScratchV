@@ -15,9 +15,12 @@
 
 ## 哪些改动会运行哪些检查
 
-- 普通代码 PR 运行通用测试、编译器 benchmark、Topic06 和 Linux 文档检查。`scripts/ci_scopes.json` 指定哪些路径还需要模型部署和 W4/W5 小图验证。
-- 只有 PR 中的**全部改动**均在 `scripts/ci_scope.py` 的六个普通说明文件内，且没有选中部署专项时，才仅检查公开命令、Bash 语法和文档链接。名单包括根目录的 `README.md`、`CONTRIBUTING.md`、`docs/INDEX.md`，以及 `docs/guide` 下的编译器概念、指标解读和故障排除指南。
-- 改动部署文档、加入名单外文件、混合代码与文档，或从名单外路径移动文件，均使用完整的常规 PR 检查。主干推送也执行常规测试和 benchmark。路径判断使用 PR 的 merge-base diff，同时检查改名前后的路径。
+- 普通代码 PR 运行通用测试、编译器 benchmark、Topic06 和 Linux 文档检查。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
+  - `llm`：`scratchv/llm/**`、`probes/**`、`assets/qwen3-0.6b/**`、部署入口脚本、测试与 `docker/llm-deploy/**`，加上共享核心（`scratchv/ir/**`、`scratchv/optimizer/**`、`scratchv/verification/**`、`frontend/onnx_parser.py`、`compiler.py`、`main.py`、`pass_manager.py`、`analysis/ir_verifier.py`）。
+  - `w4`：`scratchv/llm/**`、W4/W5 相关探针/脚本/测试和同一组共享核心；`scratchv/cup/**` 与只在第一期使用的原生后端改动不再触发这两套部署检查。
+  - 共享配置 `.github/workflows/**`、`scripts/ci_*`、`scripts/summarize_ci.py`、`tests/test_ci_*` 会同时选中两个 scope。
+- 只有 PR 中的**全部改动**都是 Markdown 文档（`docs/**/*.md`、`README.md`、`CONTRIBUTING.md`、`CLAUDE.md`），且没有选中部署专项时，才走 docs-only：只检查公开命令、Bash 语法和文档链接。
+- 改动非 Markdown 文件、混合代码与文档，或从名单外路径移入文档，仍使用完整的常规 PR 检查。主干推送也执行常规测试和 benchmark。路径判断使用 PR 的 merge-base diff，同时检查改名前后的路径。
 - `CI acceptance` 核对所选任务成功，未选择的任务显示 `NOT RUN`。无法取得范围、必要任务缺失、失败、意外跳过或取消都会使验收失败。新 PR 提交会取消该 PR 的旧运行。
 - `AI Code Review` 独立运行，从可信的基础分支读取配置并使用评论权限。普通测试执行 PR 代码。仓库若通过任务名称设置分支保护，维护者应在发布改名后的任务时核对所需检查。
 
@@ -26,14 +29,27 @@
 | 文件 | 用途 |
 | --- | --- |
 | [ci.yml](../.github/workflows/ci.yml) | 普通 PR 总入口、benchmark、总验收和主干 Pages 发布 |
-| [topic06-benchmark.yml](../.github/workflows/topic06-benchmark.yml) | DSL 案例的编译、执行和报告 |
-| [llm-deploy.yml](../.github/workflows/llm-deploy.yml) | W1/W2 及相关模型检查、W3/W4/W5 手动入口和完整验证摘要 |
-| [w3-preparation.yml](../.github/workflows/w3-preparation.yml) | W3 准备检查、子图和相关单测 |
-| [w3-full-numeric.yml](../.github/workflows/w3-full-numeric.yml) | 完整模型 IR 与 ONNX Runtime 的数值对比 |
-| [w3-nightly.yml](../.github/workflows/w3-nightly.yml) | 组合 W3 两个任务，要求都成功。定时执行受仓库开关控制 |
-| [w4-full-numeric.yml](../.github/workflows/w4-full-numeric.yml) | 默认运行小图，可显式选择 W4 单次完整前向或 W5 容器三例生成 |
-| [w4-nightly.yml](../.github/workflows/w4-nightly.yml) | 按仓库开关运行 W4 完整前向 |
-| [ai-code-review.yml](../.github/workflows/ai-code-review.yml) | 获取 PR 文件、分批审查、汇总审查覆盖情况；本轮未修改 |
+| [topic06-benchmark.yml](../.github/workflows/topic06-benchmark.yml) | 第一期 DSL 案例的编译、执行和报告 |
+| [llm-deploy.yml](../.github/workflows/llm-deploy.yml) | 第 1.5 期总入口：PR 跑 W1/W2；手动可显式选择 W3/W4/W5/W6，并输出完整验证摘要 |
+| [llm-nightly.yml](../.github/workflows/llm-nightly.yml) | 唯一总定时入口：按仓库变量分派 W3、W4、W6 三套夜间验证并汇总 |
+| [w3-preparation.yml](../.github/workflows/w3-preparation.yml) | W3 准备检查、子图和相关单测（可复用/手动） |
+| [w3-full-numeric.yml](../.github/workflows/w3-full-numeric.yml) | 完整模型 IR 与 ONNX Runtime 的数值对比（可复用/手动） |
+| [w3-nightly.yml](../.github/workflows/w3-nightly.yml) | 组合 W3 两个任务，要求都成功；由 `llm-nightly.yml` 或手动调用 |
+| [w4-full-numeric.yml](../.github/workflows/w4-full-numeric.yml) | `LLM full validation (W4/W5)`：默认运行小图，可显式选择 W4 单次完整前向或 W5 容器三例生成 |
+| [w4-nightly.yml](../.github/workflows/w4-nightly.yml) | 按仓库开关运行 W4 完整前向；由 `llm-nightly.yml` 或手动调用 |
+| [w6-performance.yml](../.github/workflows/w6-performance.yml) | W6 性能与数值检查；可由 `llm-deploy.yml` 手动选择、`llm-nightly.yml` 或手动调用 |
+| [ai-code-review.yml](../.github/workflows/ai-code-review.yml) | 获取 PR 文件、分批审查、汇总审查覆盖情况 |
+
+> 定时入口统一在 `llm-nightly.yml`；`w3-nightly.yml`、`w4-nightly.yml`、`w6-performance.yml` 自身不再带 cron，只保留手动/`workflow_call` 入口。各套是否执行仍由仓库变量 `W3_NIGHTLY_ENABLED`、`W4_NIGHTLY_ENABLED`、`W6_NIGHTLY_ENABLED` 控制。
+
+### 测试归属
+
+| 阶段 | 测试位置 | 运行方式 |
+| --- | --- | --- |
+| 第一期 · 编译器核心与 14 课题 | `tests/test_*.py`（不含 w1–w6 系列）、`tests/topic06/`、`tests/fixtures/`、`tests/stress/`、`benchmarks/` | 默认 `make test` / `ci.yml` 的 `test` 与 `benchmark` |
+| 第 1.5 期 · 大模型部署 | `tests/llm-deploy/{w1,w2,w5,w6}/`，以及顶层 `test_w1_*`–`test_w6_*`、`test_generation.py`、`test_conversation.py`、`test_kv*.py` 等 | `tests/llm-deploy` 被 pytest `norecursedirs` 排除，需显式 `python -m pytest tests/llm-deploy`；部署专项由对应 workflow 运行 |
+| ScratchV 杯 | 无独立测试目录与 CI | 使用 `scratchv/cup/*_tune.py` / `tuning/` 在本地测量 |
+| 第二期 | 暂无代码与 CI | 规划中 |
 
 工作流调用的主要脚本：
 

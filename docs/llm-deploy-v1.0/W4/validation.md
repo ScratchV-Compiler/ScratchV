@@ -197,7 +197,7 @@ W4 完整 QEMU 为严格 `max_abs < 1e-3`，均保持各自报告的输入范围
 完整 job 依次要求 build、实际工具 FMA、QEMU 完成、全 logits 数值和原始数组 audit，
 并检查报告与请求 case、提交和工具身份一致。失败、取消、跳过不能替代成功。
 
-需要运行完整模型时，从 `LLM Deploy v1.0`
+需要运行完整模型时，从 `LLM Deploy (Phase 1.5)`
 （`llm-deploy.yml`）选择候选分支，手动设置 `run_w4_validation=true`，并选择
 `w4_case`（默认 `full_seed_0`）。此入口以 `run_full=true` 调用同一提交的 `w4-full-numeric.yml`；
 W3 的 `run_w3_validation` 可独立选择，两者默认均关闭，不改变普通 PR 或定时任务的范围。
@@ -211,7 +211,7 @@ Actions Summary 直接显示本次单测的通过/失败/错误/跳过数。完�
 
 `w4-nightly.yml` 通过仓库内 `uses` 调用同一提交的完整 workflow，默认仅运行
 `full_seed_0`。**所有 Nightly 入口均需仓库变量 `W4_NIGHTLY_ENABLED=true`**，否则不执行
-昂贵任务；上述 `LLM Deploy v1.0` 手动入口不受此变量限制。定时配置存在或本地测试
+昂贵任务；上述 `LLM Deploy (Phase 1.5)` 手动入口不受此变量限制。定时配置存在或本地测试
 通过，不等于已经启用定时执行或取得远端成功记录。汇总成功也不代表团队已验收。
 
 W4 不自动重跑昂贵的 W3 完整七例。发布评审应另外核对同一候选源码的 W3 证据；变更

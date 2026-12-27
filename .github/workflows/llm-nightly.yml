@@ -1,0 +1,73 @@
+name: LLM nightly validation
+on:
+  schedule:
+    # 03:23 Asia/Shanghai. Each suite still requires its repository opt-in variable.
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+    inputs:
+      w6_mode:
+        description: W6 measurement scope for a manual nightly run
+        type: choice
+        default: full
+        options:
+          - small
+          - full
+permissions:
+  contents: read
+concurrency:
+  group: llm-nightly-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  w3:
+    name: W3 nightly
+    uses: ./.github/workflows/w3-nightly.yml
+  w4:
+    name: W4 nightly
+    uses: ./.github/workflows/w4-nightly.yml
+  w6:
+    name: W6 performance
+    uses: ./.github/workflows/w6-performance.yml
+    with:
+      mode: ${{ github.event_name == 'schedule' && 'full' || inputs.w6_mode }}
+  summary:
+    if: ${{ always() }}
+    needs: [w3, w4, w6]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      W3_ENABLED: ${{ vars.W3_NIGHTLY_ENABLED }}
+      W4_ENABLED: ${{ vars.W4_NIGHTLY_ENABLED }}
+      W6_ENABLED: ${{ vars.W6_NIGHTLY_ENABLED }}
+      W3_RESULT: ${{ needs.w3.result }}
+      W4_RESULT: ${{ needs.w4.result }}
+      W6_RESULT: ${{ needs.w6.result }}
+    steps:
+      - name: Summarize nightly suites
+        run: |
+          set -euo pipefail
+          {
+            printf '## LLM nightly validation\n\n'
+            printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
+            printf '| Suite | Enabled | Result |\n| --- | --- | --- |\n'
+            printf '| W3 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W3_ENABLED,,}" = true ] && echo yes || echo no)" "$W3_RESULT"
+            printf '| W4 | %s | %s |\n' "$([ "${W4_ENABLED,,}" = true ] && echo yes || echo no)" "$W4_RESULT"
+            printf '| W6 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W6_ENABLED,,}" = true ] && echo yes || echo no)" "$W6_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import os
+          failures = []
+          for name in ("W3", "W4", "W6"):
+              if name == "W4":
+                  enabled = os.environ.get("W4_ENABLED", "").casefold() == "true"
+              else:
+                  enabled = (os.environ.get("EVENT_NAME") == "workflow_dispatch"
+                             or os.environ.get(name + "_ENABLED", "").casefold() == "true")
+              result = os.environ[name + "_RESULT"]
+              if enabled and result != "success":
+                  failures.append(f"{name} expected success, got {result}")
+              if not enabled and result not in {"success", "skipped"}:
+                  failures.append(f"{name} disabled but got {result}")
+          if failures:
+              raise SystemExit("; ".join(failures))
+          PY

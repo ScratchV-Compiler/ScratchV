@@ -340,7 +340,7 @@ def test_w5_paths_route_to_existing_runtime_and_tokenizer_gates(path):
     config = scope.read_config(ROOT / "scripts/ci_scopes.json")
     assert scope.select_scopes(config, [path]) == {"llm": True, "w4": True}
 
-def test_lightweight_docs_never_cover_unknown_mixed_deleted_or_out_of_scope_renames(repository):
+def test_docs_only_covers_markdown_docs_but_not_unknown_mixed_deleted_or_code_changes(repository):
     root, base, config, event = repository
 
     def docs_only(head):
@@ -348,16 +348,39 @@ def test_lightweight_docs_never_cover_unknown_mixed_deleted_or_out_of_scope_rena
         return scope.detect_scopes(root, "pull_request", event, config)[0]["docs_only"]
 
     assert not docs_only(base)
-    write(root, "docs/guide/01-编译器概念入门.md")
-    assert docs_only(commit(root, "ordinary guide"))
+    for path in ("docs/guide/01-编译器概念入门.md", "docs/guide/new.md",
+                 "docs/llm-deploy-v1.0/W5/README.md", "docs/llm-deploy-v2.0/README.md",
+                 "docs/项目地图.md"):
+        git(root, "checkout", "--detach", base)
+        write(root, path)
+        write(root, "README.md", "edited")
+        assert docs_only(commit(root, "docs change"))
     (root / "scratchv/delete.py").rename(root / "CONTRIBUTING.md")
     assert not docs_only(commit(root, "move code to a document"))
 
-    for path in ("docs/llm-deploy-v1.0/W5/README.md", "docs/guide/new.md", "unknown.txt"):
+    for path in ("unknown.txt", "docs/notes.txt"):
         git(root, "checkout", "--detach", base)
         write(root, path)
         write(root, "README.md", "edited")
         assert not docs_only(commit(root, "mixed change"))
+
+
+@pytest.mark.parametrize("path,llm,w4", [
+    ("scratchv/cup/bodies/fwht.py", False, False),
+    ("scratchv/backend/instruction_select.py", False, False),
+    ("scratchv/llm/runtime/riscv_tensor.py", True, True),
+    ("scratchv/ir/types.py", True, True),
+    ("scratchv/verification/ir_numpy_ops.py", True, True),
+    ("tests/test_w4_contract.py", False, True),
+    ("tests/test_w5_ci.py", True, True),
+    ("docs/llm-deploy-v1.0/W5/README.md", False, False),
+    ("docs/llm-deploy-v2.0/README.md", False, False),
+    ("docs/guide/05-比赛环境依赖清单.md", False, False),
+])
+def test_real_scopes_follow_phase_packages(path, llm, w4):
+    config = scope.read_config(ROOT / "scripts/ci_scopes.json")
+    selected = scope.select_scopes(config, [path])
+    assert selected == {"llm": llm, "w4": w4}
 
 
 def test_docs_summary_requires_all_document_checks_and_expected_skips():
