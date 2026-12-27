@@ -56,7 +56,7 @@ jobs:
             printf '| Suite | Enabled | Result |\n| --- | --- | --- |\n'
             printf '| LLM (W1/W2) | yes | %s |\n' "$LLM_RESULT"
             printf '| W3 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W3_ENABLED,,}" = true ] && echo yes || echo no)" "$W3_RESULT"
-            printf '| W4 | %s | %s |\n' "$([ "${W4_ENABLED,,}" = true ] && echo yes || echo no)" "$W4_RESULT"
+            printf '| W4 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W4_ENABLED,,}" = true ] && echo yes || echo no)" "$W4_RESULT"
             printf '| W6 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W6_ENABLED,,}" = true ] && echo yes || echo no)" "$W6_RESULT"
           } >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY'
@@ -65,8 +65,6 @@ jobs:
           for name in ("LLM", "W3", "W4", "W6"):
               if name == "LLM":
                   enabled = True
-              elif name == "W4":
-                  enabled = os.environ.get("W4_ENABLED", "").casefold() == "true"
               else:
                   enabled = (os.environ.get("EVENT_NAME") == "workflow_dispatch"
                              or os.environ.get(name + "_ENABLED", "").casefold() == "true")

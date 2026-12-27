@@ -23,6 +23,7 @@ def test_only_ci_and_privileged_ai_review_automatically_handle_prs():
             triggers[path.name] = events & {'pull_request', 'pull_request_target'}
     assert triggers == {'ci.yml': {'pull_request'}, 'ai-code-review.yml': {'pull_request_target'}}
     assert workflow('ci.yml')['permissions'] == {'contents': 'read'}
+    assert workflow('ci.yml')['on']['push']['branches'] == ['main']
     assert workflow('ai-code-review.yml')['permissions']['pull-requests'] == 'write'
 
 
@@ -61,7 +62,7 @@ def test_scopes_keep_required_frontend_coverage_and_no_dead_scope():
     # cannot leave a selector behind that nothing consumes.
     assert set(scopes) == {'llm', 'w4'}
     assert {'scratchv/llm/**', 'probes/**', 'requirements/**'} <= set(scopes['llm'])
-    assert 'scratchv/ir/**' in scopes['llm'] and 'scratchv/ir/**' in scopes['w4']
+    assert 'scratchv/ir/**' not in scopes['llm'] and 'scratchv/ir/**' not in scopes['w4']
     assert all('scratchv/**' not in paths for paths in scopes.values())
     assert all('scratchv/cup/**' not in paths for paths in scopes.values())
     assert bool(scopes['w4']) == (WORKFLOWS / 'w4-full-numeric.yml').exists()

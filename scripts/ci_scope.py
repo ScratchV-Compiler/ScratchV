@@ -21,57 +21,23 @@ LIGHTWEIGHT_ROOT_DOCS = {"README.md", "CONTRIBUTING.md", "CLAUDE.md"}
 def is_docs_only_path(path: str) -> bool:
     return path in LIGHTWEIGHT_ROOT_DOCS or (path.startswith("docs/") and path.endswith(".md"))
 SHARED_PATHS = (".github/workflows/**", "scripts/ci_*", "scripts/summarize_ci.py", "tests/test_ci_*")
-# Changes confined to these paths do not need the phase-1 benchmark / Topic 06
-# measurement jobs. Cup code is self-contained and has no phase-1 benchmark dependency.
-PHASE1_SKIP_PATTERNS = (
-    "docs/**",
-    "probes/**",
-    "assets/qwen3-0.6b/**",
-    "scratchv/llm/**",
-    "scratchv/cup/**",
-    "docker/llm-deploy/**",
-    "tests/llm-deploy/**",
-    "scripts/run_inference.py",
-    "scripts/export_qwen3*.py",
-    "scripts/package_qwen3_kv_onnx.py",
-    "scripts/deploy_llm_container.sh",
-    "scripts/check_w*.py",
-    "scripts/summarize_w*.py",
-    "scripts/summarize_kv_ci.py",
-    "scripts/verify_w3_evidence.py",
-    "scripts/collect_w3_ci_evidence.py",
-    "scripts/package_w3_repro.py",
-    "scripts/run_w2_acceptance.py",
-    "scripts/run_w3_preparation.py",
-    "scripts/check_llm_deploy_docs.py",
-    "scripts/check_linux_repro_docs.py",
-    "scripts/check_w1_repro_env.py",
-    "scripts/check_w2_ci_results.py",
-    "scripts/check_w5_ci.py",
-    "scripts/check_w6_ci.py",
-    "tests/test_w1_*.py",
-    "tests/test_w2_*.py",
-    "tests/test_w3_*.py",
-    "tests/test_w4_*.py",
-    "tests/test_w5_*.py",
-    "tests/test_w6_*.py",
-    "tests/test_qwen3*.py",
-    "tests/test_tensor*.py",
-    "tests/test_riscv_tensor*.py",
-    "tests/test_generation.py",
-    "tests/test_conversation.py",
-    "tests/test_qemu_generation.py",
-    "tests/test_kv*.py",
-    "tests/test_llm_inputs.py",
-    "tests/test_riscv_mean_policy.py",
-    "tests/test_riscv_nonlinear_policy.py",
-    "tests/test_numeric_metrics.py",
-    "tests/test_numeric_summary.py",
-    "tests/qwen_artifacts.py",
-    "tests/test_qwen_artifact_selection.py",
-    "requirements/**",
-    ".gitattributes",
+# Shared core modules used by both LLM deployment and W4/W5: always select both
+# deployment scopes (and therefore also the phase-1 benchmark jobs).
+CORE_PATHS = (
+    "scratchv/ir/**",
+    "scratchv/optimizer/**",
+    "scratchv/verification/**",
+    "scratchv/frontend/onnx_parser.py",
+    "scratchv/compiler.py",
+    "scratchv/main.py",
+    "scratchv/pass_manager.py",
+    "scratchv/analysis/ir_verifier.py",
 )
+# Changes confined to these paths do not need the phase-1 benchmark / Topic 06
+# measurement jobs. LLM-specific patterns come from the llm scope configuration;
+# only docs, cup and the always-phase1 config files are listed here.
+PHASE1_EXTRA_SKIP = ("docs/**", "scratchv/cup/**")
+PHASE1_FORCE_PATTERNS = SHARED_PATHS + CORE_PATHS + ("pyproject.toml",)
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -134,7 +100,11 @@ def matches_path(path: str, pattern: str) -> bool:
 
 
 def select_scopes(config: dict[str, list[str]], paths: list[str]) -> dict[str, bool]:
-    shared = any(matches_path(path, pattern) for path in paths for pattern in SHARED_PATHS)
+    shared = any(
+        matches_path(path, pattern)
+        for path in paths
+        for pattern in (*SHARED_PATHS, *CORE_PATHS)
+    )
     return {
         name: bool(patterns) and (shared or any(
             matches_path(path, pattern) for path in paths for pattern in patterns
@@ -143,14 +113,20 @@ def select_scopes(config: dict[str, list[str]], paths: list[str]) -> dict[str, b
     }
 
 
-def select_phase1(paths: list[str]) -> bool:
+def phase1_skip_patterns(config: dict[str, list[str]]) -> tuple[str, ...]:
+    """LLM-only scope entries plus docs and cup paths skip phase-1 benchmarks."""
+    return (*config.get("llm", ()), *PHASE1_EXTRA_SKIP)
+
+
+def select_phase1(paths: list[str], config: dict[str, list[str]]) -> bool:
     """Keep test coverage, but skip phase-1 benchmark jobs for LLM-only changes."""
     if not paths:
         return True
-    if any(matches_path(path, pattern) for path in paths for pattern in SHARED_PATHS):
+    if any(matches_path(path, pattern) for path in paths for pattern in PHASE1_FORCE_PATTERNS):
         return True
+    skip = phase1_skip_patterns(config)
     return not all(
-        any(matches_path(path, pattern) for pattern in PHASE1_SKIP_PATTERNS)
+        any(matches_path(path, pattern) for pattern in skip)
         for path in paths
     )
 
@@ -172,7 +148,7 @@ def detect_scopes(root: Path, event_name: str, event_path: Path | None,
     selected["docs_only"] = bool(paths) and not any(selected.values()) and all(
         is_docs_only_path(path) for path in paths
     )
-    selected["phase1"] = False if selected["docs_only"] else select_phase1(paths)
+    selected["phase1"] = False if selected["docs_only"] else select_phase1(paths, config)
     return selected, len(paths)
 
 

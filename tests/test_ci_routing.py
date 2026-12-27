@@ -203,7 +203,7 @@ def test_cli_writes_only_boolean_scopes_and_count(repository, monkeypatch, capsy
     output = root.parent / "github-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     assert scope.main() == 0
-    assert output.read_text(encoding="utf-8") == "llm=true\nw4=false\ndocs_only=false\nphase1=true\n"
+    assert output.read_text(encoding="utf-8") == "llm=true\nw4=false\ndocs_only=false\nphase1=false\n"
     captured = capsys.readouterr()
     assert "Changed path count: 1" in captured.out
     assert "private" not in captured.out and not captured.err
@@ -402,7 +402,15 @@ def test_real_scopes_follow_phase_packages(path, llm, w4):
     ([], True),
 ])
 def test_phase1_scope_skips_only_llm_specific_changes(paths, expected):
-    assert scope.select_phase1(paths) is expected
+    config = scope.read_config(ROOT / "scripts/ci_scopes.json")
+    assert scope.select_phase1(paths, config) is expected
+
+
+def test_phase1_skip_patterns_track_llm_scope_configuration():
+    config = scope.read_config(ROOT / "scripts/ci_scopes.json")
+    skip = scope.phase1_skip_patterns(config)
+    assert set(config["llm"]) <= set(skip)
+    assert "docs/**" in skip and "scratchv/cup/**" in skip
 
 
 def test_llm_only_pr_skips_phase1_benchmarks_but_keeps_test():

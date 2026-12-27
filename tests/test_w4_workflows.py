@@ -503,7 +503,7 @@ def test_w1_w3_handoff_is_bounded_and_uses_the_same_commit():
     assert trigger["branches"] == ["main"]
     assert "paths" not in trigger and "paths-ignore" not in trigger
     paths = json.loads((ROOT / "scripts/ci_scopes.json").read_text())["w4"]
-    assert "scratchv/llm/**" in paths and "scratchv/ir/**" in paths
+    assert "scratchv/llm/**" in paths and "scratchv/ir/**" not in paths
     assert "scratchv/cup/**" not in paths and "scratchv/**" not in paths
     assert "probes/w3_qwen3_full/**" in paths
     assert ".github/workflows/w4-nightly.yml" in paths
@@ -521,11 +521,15 @@ def test_nightly_all_entries_require_explicit_repository_opt_in(event, enabled, 
     data = workflow(NIGHTLY_PATH)
     assert set(data["on"]) == {"workflow_dispatch", "workflow_call"}
     full = data["jobs"]["full-numeric"]
-    assert full["if"] == "${{ vars.W4_NIGHTLY_ENABLED == 'true' && github.event_name != 'pull_request' }}"
-    guard, event_guard = full["if"].removeprefix("${{").removesuffix("}}").split("&&")
-    allowed = _guard(guard.replace("vars.W4_NIGHTLY_ENABLED", "github.event_name"), enabled)
-    allowed = allowed and _guard(event_guard, event)
-    assert allowed is (expected and event != "pull_request")
+    expression = full["if"].removeprefix("${{").removesuffix("}}").strip()
+    assert expression == (
+        "github.event_name != 'pull_request' && "
+        "(github.event_name == 'workflow_dispatch' || vars.W4_NIGHTLY_ENABLED == 'true')"
+    )
+    allowed = event != "pull_request" and (
+        event == "workflow_dispatch" or enabled.casefold() == "true"
+    )
+    assert allowed is (True if event == "workflow_dispatch" else (expected and event != "pull_request"))
     assert full["uses"] == "./.github/workflows/w4-full-numeric.yml"
     assert full["with"] == {"run_full": "true", "case": "${{ inputs.case || 'full_seed_0' }}"}
     assert event in data["on"] or event in {"pull_request", "schedule"}  # A reusable caller retains its event.
@@ -570,8 +574,8 @@ def test_nightly_summary_preserves_disabled_and_rejects_every_missing_gate(bash,
     opted_in = enabled.casefold() == "true"
     passed = opted_in and full == "success"
     disabled = not opted_in and full == "skipped"
-    env = dict(os.environ, NIGHTLY_ENABLED=enabled, FULL_NUMERIC_RESULT=full, SELECTED_CASE="full_seed_0",
-               GITHUB_SHA="a" * 40, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+    env = dict(os.environ, EVENT_NAME="schedule", NIGHTLY_ENABLED=enabled, FULL_NUMERIC_RESULT=full,
+               SELECTED_CASE="full_seed_0", GITHUB_SHA="a" * 40, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
                GITHUB_STEP_SUMMARY=(tmp_path / "summary.md").as_posix())
     script = step("Require enabled nightly execution and preserve its scope", NIGHTLY_PATH)["run"].replace("python3 -", '"' + sys.executable.replace("\\", "/") + '" -')
     result = subprocess.run([bash, "--noprofile", "--norc", "-c", script], cwd=tmp_path,
@@ -582,6 +586,20 @@ def test_nightly_summary_preserves_disabled_and_rejects_every_missing_gate(bash,
     assert row["status"] == ("PASS" if passed else "DISABLED" if disabled else "FAIL")
     assert row["seven_case_coverage"] is False and row["team_accepted"] is False
     assert "DISABLED is not a numeric PASS" in (tmp_path / "summary.md").read_text()
+
+
+def test_nightly_manual_dispatch_runs_without_repository_variable(bash, tmp_path):
+    env = dict(os.environ, EVENT_NAME="workflow_dispatch", NIGHTLY_ENABLED="false",
+               FULL_NUMERIC_RESULT="success", SELECTED_CASE="full_seed_0",
+               GITHUB_SHA="a" * 40, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+               GITHUB_STEP_SUMMARY=(tmp_path / "summary.md").as_posix())
+    script = step("Require enabled nightly execution and preserve its scope", NIGHTLY_PATH)["run"].replace(
+        "python3 -", '"' + sys.executable.replace("\\", "/") + '" -')
+    result = subprocess.run([bash, "--noprofile", "--norc", "-c", script], cwd=tmp_path,
+                            env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    row = json.loads((tmp_path / "output/w4-nightly/status.json").read_text())
+    assert row["enabled"] is True and row["passed"] is True and row["status"] == "PASS"
 
 
 def test_failure_summaries_keep_json_artifacts_and_all_prerequisites():
