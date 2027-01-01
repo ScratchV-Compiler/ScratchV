@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from probes.w6_performance.attention_panel import _score_kernel, _score_tile, _shared_blocks
 from probes.w6_performance.attention_profile import replace_once
-from scratchv.backend.tensor_c_codegen import TensorCArtifact
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact
 
 
 def _wide_tile(rows):

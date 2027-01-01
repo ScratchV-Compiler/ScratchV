@@ -9,12 +9,12 @@ import os
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 @pytest.mark.skipif(not os.environ.get("SCRATCHV_QEMU"), reason="explicit RV64 toolchain required")

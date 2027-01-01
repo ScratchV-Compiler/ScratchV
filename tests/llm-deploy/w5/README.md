@@ -68,9 +68,9 @@ python -B -m pytest tests/test_inst_counter.py -q -p no:cacheprovider --junitxml
 
 本文的 core 指 QEMU 模拟的 CPU 核。当前 CLI 使用 `--cores`，旧 `--harts` 继续兼容。
 
-在仓库根目录执行命令，使用已安装 `.[llm-deploy]` 的 Ubuntu 24.04 / Python 3.12 虚拟环境。`conftest.py` 复用既有 CLI fixtures；Docker 测试复用 `tests/test_qemu_generation.py` 的小图生成器和原 `scripts/deploy_w5.sh`。
+在仓库根目录执行命令，使用已安装 `.[llm-deploy]` 的 Ubuntu 24.04 / Python 3.12 虚拟环境。`conftest.py` 复用既有 CLI fixtures；Docker 测试复用 `tests/test_qemu_generation.py` 的小图生成器和原 `scripts/deploy_llm_container.sh`。
 
-真实容器测试要求本机 Linux Docker Engine 正常运行、当前用户有访问权限，且能够构建 `deployment/w5/Dockerfile`；模型和输出通过临时目录挂载。宿主不需要额外安装 QEMU，镜像提供它及编译工具链。可通过 `SCRATCHV_W5_BASE_IMAGE` 指定可访问的 Ubuntu 24.04 基础镜像，默认使用 `public.ecr.aws/ubuntu/ubuntu:24.04`。首次构建需要下载依赖，后续复用 Docker 缓存。
+真实容器测试要求本机 Linux Docker Engine 正常运行、当前用户有访问权限，且能够构建 `docker/llm-deploy/Dockerfile`；模型和输出通过临时目录挂载。宿主不需要额外安装 QEMU，镜像提供它及编译工具链。可通过 `SCRATCHV_W5_BASE_IMAGE` 指定可访问的 Ubuntu 24.04 基础镜像，默认使用 `public.ecr.aws/ubuntu/ubuntu:24.04`。首次构建需要下载依赖，后续复用 Docker 缓存。
 
 测试不会安装或启动 Docker，也不修改 WSL 配置。每次使用独立镜像标签，仅清理自己启动的客户端、容器及标签。中断诊断使用临时 QEMU 启动包装器的 `-S` 暂停真实 guest，不修改生产 harness。默认单核、手动 4 core 和 padding 关闭均保持；4 core 的恢复阶段在容器可用 CPU 自动选择为 4 时仍使用旧别名 `--harts auto`，同时覆盖兼容调用。
 

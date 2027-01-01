@@ -13,13 +13,38 @@ import sys
 
 
 SCOPES = ("llm", "w4")
-# List ordinary reader guides explicitly. New paths keep the full test suite.
-LIGHTWEIGHT_DOCS = {
-    "README.md", "CONTRIBUTING.md", "docs/INDEX.md",
-    "docs/guide/01-编译器概念入门.md", "docs/guide/03-指标解读指南.md",
-    "docs/guide/04-故障排除FAQ.md",
-}
+# Markdown documentation never needs the compiler/deployment suites; the
+# scope job always runs the documentation and Bash checks itself.
+LIGHTWEIGHT_ROOT_DOCS = {"README.md", "CONTRIBUTING.md", "CLAUDE.md"}
+
+
+def is_docs_only_path(path: str) -> bool:
+    return path in LIGHTWEIGHT_ROOT_DOCS or (path.startswith("docs/") and path.endswith(".md"))
 SHARED_PATHS = (".github/workflows/**", "scripts/ci_*", "scripts/summarize_ci.py", "tests/test_ci_*")
+# Shared core modules used by both LLM deployment and W4/W5: always select both
+# deployment scopes (and therefore also the phase-1 benchmark jobs).
+CORE_PATHS = (
+    "scratchv/__init__.py",
+    "scratchv/ir/**",
+    "scratchv/optimizer/**",
+    "scratchv/verification/**",
+    "scratchv/frontend/**",
+    "scratchv/analysis/**",
+    "scratchv/compiler.py",
+    "scratchv/main.py",
+    "scratchv/pass_manager.py",
+    "scratchv/pass_interface.py",
+    "scratchv/assembly_passes.py",
+    # Legacy backend package is imported by LLM deployment tests (e.g. the
+    # tensor-return contract checks that legacy selectors reject multi-output
+    # graphs); importing one submodule runs backend/__init__.py and its imports.
+    "scratchv/backend/**",
+)
+# Changes confined to these paths do not need the phase-1 benchmark / Topic 06
+# measurement jobs. LLM-specific patterns come from the llm scope configuration;
+# only docs, cup and the always-phase1 config files are listed here.
+PHASE1_EXTRA_SKIP = ("docs/**", "scratchv/cup/**")
+PHASE1_FORCE_PATTERNS = SHARED_PATHS + CORE_PATHS + ("pyproject.toml",)
 SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,7 +107,11 @@ def matches_path(path: str, pattern: str) -> bool:
 
 
 def select_scopes(config: dict[str, list[str]], paths: list[str]) -> dict[str, bool]:
-    shared = any(matches_path(path, pattern) for path in paths for pattern in SHARED_PATHS)
+    shared = any(
+        matches_path(path, pattern)
+        for path in paths
+        for pattern in (*SHARED_PATHS, *CORE_PATHS)
+    )
     return {
         name: bool(patterns) and (shared or any(
             matches_path(path, pattern) for path in paths for pattern in patterns
@@ -91,19 +120,42 @@ def select_scopes(config: dict[str, list[str]], paths: list[str]) -> dict[str, b
     }
 
 
+def phase1_skip_patterns(config: dict[str, list[str]]) -> tuple[str, ...]:
+    """LLM/W4-only scope entries plus docs and cup paths skip phase-1 benchmarks."""
+    return (*config.get("llm", ()), *config.get("w4", ()), *PHASE1_EXTRA_SKIP)
+
+
+def select_phase1(paths: list[str], config: dict[str, list[str]]) -> bool:
+    """Keep test coverage, but skip phase-1 benchmark jobs for LLM-only changes."""
+    if not paths:
+        return True
+    if any(matches_path(path, pattern) for path in paths for pattern in PHASE1_FORCE_PATTERNS):
+        return True
+    skip = phase1_skip_patterns(config)
+    return not all(
+        any(matches_path(path, pattern) for pattern in skip)
+        for path in paths
+    )
+
+
 def detect_scopes(root: Path, event_name: str, event_path: Path | None,
                   config_path: Path) -> tuple[dict[str, bool], int]:
     config = read_config(config_path)
     if event_name not in {"pull_request", "push", "schedule", "workflow_dispatch"}:
         raise ValueError("unsupported or missing GitHub event name")
     if event_name != "pull_request":
-        return dict.fromkeys((*SCOPES, "docs_only"), False), 0
+        selected = dict.fromkeys((*SCOPES, "docs_only"), False)
+        selected["phase1"] = True
+        return selected, 0
     if event_path is None:
         raise ValueError("GITHUB_EVENT_PATH is required for pull requests")
     base, head = pr_commits(event_path)
     paths = changed_paths(root, base, head)
     selected = select_scopes(config, paths)
-    selected["docs_only"] = bool(paths) and not any(selected.values()) and LIGHTWEIGHT_DOCS.issuperset(paths)
+    selected["docs_only"] = bool(paths) and not any(selected.values()) and all(
+        is_docs_only_path(path) for path in paths
+    )
+    selected["phase1"] = False if selected["docs_only"] else select_phase1(paths, config)
     return selected, len(paths)
 
 

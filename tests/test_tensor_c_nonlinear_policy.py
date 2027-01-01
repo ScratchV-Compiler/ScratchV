@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.types import Value
 from scratchv.verification import fp32_reference
 from scratchv.verification.fp32_eigen import trig

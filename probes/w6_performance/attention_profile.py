@@ -15,7 +15,7 @@ import numpy as np
 
 from probes.w6_performance import run
 from probes.w6_performance.lm_head_timing import read_timebase
-from scratchv.runtime import riscv_external as runtime
+from scratchv.llm.runtime import riscv_external as runtime
 
 
 CASE = "attention_scores"

@@ -28,7 +28,7 @@ def load_model(model_dir=None, seed=0):
     if mismatches:
         raise RuntimeError(f"Use the pinned export environment; mismatches: {mismatches}")
     if model_dir is not None:
-        from export_qwen3_onnx import CHECKPOINT_SHA256, sha256
+        from scripts.export_qwen3_onnx import CHECKPOINT_SHA256, sha256
         if sha256(Path(model_dir) / 'model.safetensors') != CHECKPOINT_SHA256:
             raise ValueError('Full checkpoint differs from the pinned Qwen3 revision')
         model = Qwen3ForCausalLM.from_pretrained(
@@ -140,7 +140,7 @@ def export_models(directory, *, model_dir=None, seed=0, mode=None, exporter=None
     import numpy as np
     import onnx
     import torch
-    from scratchv.runtime.kv_cache import KVCacheLayout, prepare_prefill, prepare_decode
+    from scratchv.llm.runtime.kv_cache import KVCacheLayout, prepare_prefill, prepare_decode
     directory = Path(directory).resolve()
     if mode not in (None, 'prefill', 'decode'):
         raise ValueError('mode must be prefill or decode')

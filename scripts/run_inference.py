@@ -27,15 +27,15 @@ from probes.w3_common import atomic_text
 from probes.w2_runtime_model.run import checked_inputs
 from probes.w4_qwen3_full.run import CoreNamespace, add_core_argument, load_executable, save_executable, ATOL
 from probes.w4_qwen3_full.fma_conformance import run_probe as run_fma_probe
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
-from scratchv.runtime.generation import GenerationCancelledError, generate
-from scratchv.runtime.llm_inputs import last_valid_logits, greedy_token
-from scratchv.runtime.qemu_generation import QemuForward
-from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
-from scratchv.runtime.riscv_external import build_external, sha256_file
-from scratchv.runtime.riscv_harts import UNSET, read_cores, resolve_cores, select_cores
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.runtime.generation import GenerationCancelledError, generate
+from scratchv.llm.runtime.llm_inputs import last_valid_logits, greedy_token
+from scratchv.llm.runtime.qemu_generation import QemuForward
+from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
+from scratchv.llm.runtime.riscv_external import build_external, sha256_file
+from scratchv.llm.runtime.riscv_harts import UNSET, read_cores, resolve_cores, select_cores
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 def parse_args(argv=None):
@@ -240,17 +240,17 @@ def load_reference_suite(tokenizer):
 
 
 def require_full_cached_executable(exe):
-    from scratchv.runtime.kv_cache import KVCacheLayout
+    from scratchv.llm.runtime.kv_cache import KVCacheLayout
     if exe.cache_layout != KVCacheLayout(28, 8, 128, 151936, pad_token_id=151643):
         raise ValueError("Reference suite requires the complete 28-layer Qwen3 KV executable")
 
 
 def cached_main(args):
     from scratchv.frontend.onnx_parser import ONNXParser
-    from scratchv.runtime.cached_generation import generate_cached
-    from scratchv.runtime.kv_cache import KVCacheLayout, cached_logits
-    from scratchv.runtime.llm_inputs import prepare_inputs
-    from scratchv.runtime.riscv_session import (
+    from scratchv.llm.runtime.cached_generation import generate_cached
+    from scratchv.llm.runtime.kv_cache import KVCacheLayout, cached_logits
+    from scratchv.llm.runtime.llm_inputs import prepare_inputs
+    from scratchv.llm.runtime.riscv_session import (
         build_session, QemuSession, save_session_executable, load_session_executable)
     out = args.output_dir.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -585,7 +585,7 @@ def main(argv=None):
             conversation = None
             if args.mode == "chat":
                 report["stage"] = "conversation_prepare"
-                from scratchv.runtime.conversation import Conversation
+                from scratchv.llm.runtime.conversation import Conversation
                 conversation = Conversation.from_directory(args.tokenizer_dir, system_prompt=args.system_prompt)
             deadline = time.monotonic() + args.total_timeout
             adapter.deadline = deadline

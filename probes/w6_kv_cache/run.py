@@ -10,7 +10,7 @@ import time
 import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scratchv.runtime.kv_cache import prepare_prefill, prepare_decode
+from scratchv.llm.runtime.kv_cache import prepare_prefill, prepare_decode
 
 
 def verify_reference(directory, model, wrappers, layout):
@@ -76,7 +76,7 @@ def verify_reference(directory, model, wrappers, layout):
 
 def compile_models(directory, layout):
     from scratchv.frontend.onnx_parser import ONNXParser
-    from scratchv.backend.tensor_c_codegen import TensorCCodegen
+    from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
     artifacts = []
     for mode in ('prefill', 'decode'):
         parser = ONNXParser()
@@ -141,8 +141,8 @@ def verify_compiled(directory, layout, artifacts, *, qemu=False, cores=1):
                for mode in ('prefill','decode')]
     target = None
     if qemu:
-        from scratchv.runtime.riscv_session import build_session,QemuSession
-        from scratchv.runtime.riscv_tensor import discover_toolchain
+        from scratchv.llm.runtime.riscv_session import build_session,QemuSession
+        from scratchv.llm.runtime.riscv_tensor import discover_toolchain
         executable = build_session(*artifacts,layout,directory/f'build-{cores}',discover_toolchain(),cores=cores)
         target = QemuSession(executable,directory/f'qemu-{cores}',timeout=120)
         target.start()
@@ -183,7 +183,7 @@ def verify_compiled(directory, layout, artifacts, *, qemu=False, cores=1):
                     compare(f'qemu-{cores}-decode-{length}-{step}',actual,expected,len(tokens))
                     assert int(actual_logits.argmax())==int(expected[0].argmax())
         if target:
-            from scratchv.runtime.cached_generation import generate_cached
+            from scratchv.llm.runtime.cached_generation import generate_cached
             class Tokenizer:
                 model_vocab_size = layout.vocab_size
                 pad_token_id = layout.pad_token_id
@@ -221,14 +221,14 @@ def benchmark(directory, wrappers, layout, artifacts, cores):
     """Same weights/FP32 policies/prompt/budget; measure QEMU, not hardware speed."""
     import torch
     from scratchv.frontend.onnx_parser import ONNXParser
-    from scratchv.backend.tensor_c_codegen import TensorCCodegen
-    from scratchv.runtime.riscv_external import build_external
-    from scratchv.runtime.riscv_session import build_session, QemuSession
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
-    from scratchv.runtime.qemu_generation import QemuForward
-    from scratchv.runtime.generation import generate
-    from scratchv.runtime.cached_generation import generate_cached
+    from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
+    from scratchv.llm.runtime.riscv_external import build_external
+    from scratchv.llm.runtime.riscv_session import build_session, QemuSession
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.qemu_generation import QemuForward
+    from scratchv.llm.runtime.generation import generate
+    from scratchv.llm.runtime.cached_generation import generate_cached
     class FullLogits(torch.nn.Module):
         def __init__(self):
             super().__init__()

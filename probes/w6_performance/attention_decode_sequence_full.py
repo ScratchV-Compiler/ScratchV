@@ -8,7 +8,7 @@ from probes.w6_performance.attention_decode_native import native_artifact
 from probes.w6_performance.attention_decode_sequence import (
     _CAPACITY, _GROUPS, _INPUTS, _LENGTHS, _TICKS, _WIDTH, _checks, _score_source,
 )
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorSpec
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
 

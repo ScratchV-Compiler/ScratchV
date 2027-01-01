@@ -19,7 +19,7 @@ import sys
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
 
@@ -846,9 +846,9 @@ def test_inline_softmax_keeps_independent_serial_abi(tmp_path, host_cc):
 ])
 def test_parallel_softmax_rv64_matches_serial_bits(
         tmp_path, host_cc, shape, axis, passes, kernel_calls, paired):
-    from scratchv.runtime.riscv_external import build_external, run_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.riscv_external import build_external, run_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
     if paired:
         program, data = _softmax_pair_experiment(shape, axis)
@@ -881,9 +881,9 @@ def test_parallel_softmax_rv64_matches_serial_bits(
 
 @pytest.mark.skipif(not os.environ.get("SCRATCHV_QEMU"), reason="requires explicit SCRATCHV_QEMU/CC")
 def test_parallel_softmax_rv64_propagates_worker_overflow(tmp_path):
-    from scratchv.runtime.riscv_external import build_external, run_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.riscv_external import build_external, run_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
     program, data = _softmax_pair_experiment()
     valid_last_row = data["y"][-1].copy()
@@ -920,9 +920,9 @@ def test_matmul_policy_is_explicit_external_experiment():
 @pytest.mark.parametrize("left,right", [((2, 127), (127, 5)), ((2, 128), (128, 7)),
                                       ((2, 129), (129, 5)), ((2, 1024), (1024, 9))])
 def test_blocked_fma_rv64_against_ort(tmp_path, left, right):
-    from scratchv.runtime.riscv_external import build_external, run_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.riscv_external import build_external, run_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
     program, bindings, data = matmul_experiment(left, right)
     expected = ort_matmul(data, bindings["weight"])
     for policy in ("sequential", "blocked_fma"):
@@ -939,9 +939,9 @@ def test_blocked_fma_rv64_against_ort(tmp_path, left, right):
 
 @pytest.mark.skipif(not os.environ.get("SCRATCHV_QEMU"), reason="requires explicit SCRATCHV_QEMU/CC")
 def test_kernel_calls_rv64_matches_monolithic(tmp_path):
-    from scratchv.runtime.riscv_external import build_external, run_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.riscv_external import build_external, run_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
     program, bindings, _ = graph()
     x = np.arange(6, dtype=np.float32).reshape(2, 3) / 4
     actuals = []
@@ -1316,7 +1316,7 @@ def test_column_panel_physical_capacity_and_tail_zero():
 
 
 def test_column_panel_strided_view_streams_through_existing_weight_bundle(tmp_path):
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
     program, bindings, _ = _panel_graph(k=9, n=16, transpose=True)
     model = _panel_artifact(program, bindings)
     packed = model.external_initializers[0]
@@ -1375,9 +1375,9 @@ def test_column_panel_errors_physical_overlap_and_workspace_recovery(tmp_path, h
 @pytest.mark.skipif(not os.environ.get("SCRATCHV_QEMU"),
                     reason="requires explicit SCRATCHV_QEMU/CC")
 def test_column_panel_rv64_errors_recover_in_same_guest_workspace(tmp_path):
-    from scratchv.runtime.riscv_external import build_external, run_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.runtime.riscv_external import build_external, run_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
     # Only the final row is poisoned, owned by a worker in the 4-core 2x4 partition.
     program, bindings, data = _panel_graph(k=129, n=17, m=17, transpose=True)

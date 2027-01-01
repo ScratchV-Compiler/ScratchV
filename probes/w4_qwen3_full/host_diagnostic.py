@@ -23,9 +23,9 @@ from probes.w2_qwen3_parse.validation import audit_graph_structure
 from probes.w3_common import atomic_text, process_peak_rss_bytes, sha256_file, source_evidence
 from probes.w3_qwen3_full.cases import CASE_NAMES, input_cases
 from probes.w4_qwen3_full.run import compare_logits, ort_reference
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.frontend.onnx_parser import ONNXParser
-from scratchv.runtime.riscv_tensor import _run_process, _save_process_logs
+from scratchv.llm.runtime.riscv_tensor import _run_process, _save_process_logs
 
 
 ROOT = Path(__file__).resolve().parents[2]

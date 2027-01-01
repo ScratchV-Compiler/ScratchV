@@ -1,0 +1,32 @@
+{
+  "llm": [
+    "tests/llm-deploy/**",
+    "tests/test_w1_*.py",
+    "tests/test_w2_*.py",
+    "tests/test_w3_*.py",
+    "tests/test_w4_*.py",
+    "tests/test_w5_*.py",
+    "tests/test_w6_*.py",
+    "tests/test_qwen3*.py",
+    "tests/test_qwen_artifact_selection.py",
+    "tests/test_llm_inputs.py",
+    "tests/test_numeric_metrics.py",
+    "tests/test_numeric_summary.py",
+    "tests/test_tensor*.py",
+    "tests/test_riscv_external*.py",
+    "tests/test_riscv_mean_policy.py",
+    "tests/test_riscv_nonlinear_policy.py",
+    "tests/test_riscv_process_cleanup.py",
+    "tests/test_riscv_tensor*.py",
+    "tests/test_riscv_weight_transport.py",
+    "tests/test_kv*.py",
+    "tests/test_generation.py",
+    "tests/test_conversation.py",
+    "tests/test_qemu_generation.py",
+    "tests/test_weight_bundle.py",
+    "tests/test_file_ram_transport.py",
+    "tests/test_phase_boundaries.py"
+  ],
+  "cup": [],
+  "phase2": []
+}

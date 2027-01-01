@@ -11,9 +11,9 @@ from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
 from scratchv.analysis.ir_verifier import verify_ir
 from scratchv.frontend.onnx_parser import ONNXParser, ONNXParseError
-from scratchv.backend.tensor_c_codegen import TensorCArtifact, TensorCCodegen, TensorCCodegenError, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact, TensorCCodegen, TensorCCodegenError, TensorSpec
 from scratchv.verification.ir_interpreter import IRInterpreter
-from scratchv.runtime.weight_bundle import write_shared_weight_bundle, plan_session_memory
+from scratchv.llm.runtime.weight_bundle import write_shared_weight_bundle, plan_session_memory
 
 
 def graph():
@@ -203,7 +203,7 @@ def test_host_v2_keeps_all_outputs_live_and_checks_every_output(tmp_path):
 
 
 def test_shared_weights_require_logical_and_physical_identity(tmp_path):
-    from scratchv.backend.tensor_c_codegen import TensorSpec
+    from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
     spec=TensorSpec('weight',DataType.FLOAT32,(2,))
     artifact=TensorCCodegen(graph(),constant_storage='external').generate()
     a=replace(artifact,external_weights=(spec,),external_initializers=(np.array([1,2],np.float32),))
@@ -237,7 +237,7 @@ def test_verifier_does_not_treat_scalar_boundary_as_unknown_shape():
 
 
 def test_shared_panels_use_checkpoint_identity_across_graph_ssa_names(tmp_path):
-    from scratchv.backend.tensor_c_codegen import TensorSpec
+    from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
     base=TensorCCodegen(graph(),constant_storage='external').generate()
     array=np.arange(8,dtype=np.float32).reshape(1,2,4)
     def panel(name,source):

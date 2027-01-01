@@ -13,7 +13,7 @@ import time
 import numpy as np
 import pytest
 
-from scratchv.runtime.riscv_tensor import (
+from scratchv.llm.runtime.riscv_tensor import (
     FRAME_END, FRAME_HEADER, FRAME_MAGIC, INPUT_BASE, INPUT_CAPACITY,
     RiscVTensorExecutionError, RiscVTensorTimeoutError,
     _checksum, _run_process, build_riscv_tensor, decode_tensor_frame, discover_toolchain,
@@ -23,7 +23,7 @@ from scratchv.runtime.riscv_tensor import (
 
 def test_toolchain_discovers_installed_zig_without_shell_setup(tmp_path, monkeypatch):
     import importlib.metadata
-    from scratchv.runtime import riscv_tensor as runtime
+    from scratchv.llm.runtime import riscv_tensor as runtime
 
     package = tmp_path / "ziglang"
     package.mkdir()
@@ -49,7 +49,7 @@ def test_toolchain_discovers_installed_zig_without_shell_setup(tmp_path, monkeyp
 
 def test_missing_zig_package_preserves_path_compiler_fallback(tmp_path, monkeypatch):
     import importlib.metadata
-    from scratchv.runtime import riscv_tensor as runtime
+    from scratchv.llm.runtime import riscv_tensor as runtime
 
     clang = tmp_path / "clang"
     clang.touch()
@@ -281,7 +281,7 @@ def test_interruption_stops_actual_owned_process(monkeypatch, tmp_path, interrup
 
 
 def test_termination_signal_requests_normal_cleanup():
-    from scratchv.runtime.riscv_tensor import _terminate_invocation
+    from scratchv.llm.runtime.riscv_tensor import _terminate_invocation
     with pytest.raises(SystemExit) as caught:
         _terminate_invocation(15, None)
     assert caught.value.code == 143
@@ -314,7 +314,7 @@ def test_validate_elf_rejects_wrong_target_or_address(tmp_path, field, value):
 
 @pytest.fixture
 def timed_guest(tmp_path, monkeypatch):
-    from scratchv.runtime import riscv_tensor as runtime
+    from scratchv.llm.runtime import riscv_tensor as runtime
 
     elf = tmp_path / "model.elf"
     elf.write_bytes(b"test executable identity")
@@ -452,7 +452,7 @@ def test_qemu_log_failure_keeps_primary_error_and_other_log(
 
 @pytest.mark.parametrize("timeout", [False, True])
 def test_compiler_log_failure_keeps_primary_error_and_other_log(tmp_path, monkeypatch, timeout):
-    from scratchv.runtime import riscv_tensor as runtime
+    from scratchv.llm.runtime import riscv_tensor as runtime
 
     original_write = Path.write_bytes
 

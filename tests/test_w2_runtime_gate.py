@@ -70,7 +70,7 @@ def test_missing_assets_produces_failed_report_with_source_identity(tmp_path, mo
     assert not r["passed"] and r["stage"] == "assets"
     assert "Missing tokenizer asset" in r["error"]
     assert not (tmp_path / "absent").exists()
-    assert r["source_sha256"]["scratchv/runtime/llm_inputs.py"]
+    assert r["source_sha256"]["scratchv/llm/runtime/llm_inputs.py"]
     assert "FAIL" in (out / "report.md").read_text()
 
 

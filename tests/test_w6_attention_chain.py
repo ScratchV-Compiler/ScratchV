@@ -7,7 +7,7 @@ import pytest
 
 from probes.w6_performance.attention_chain import INPUT_SHAPE, chain_program
 from probes.w6_performance.attention_chain_kernel import attention_chain_artifact
-from scratchv.backend.tensor_c_codegen import TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegenError
 from tests.test_tensor_c_external import _PARALLEL_HOST_RUNTIME, host_cc, library, pointers
 
 

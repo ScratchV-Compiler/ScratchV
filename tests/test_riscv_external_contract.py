@@ -15,13 +15,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.runtime import riscv_external as runtime
-from scratchv.runtime import weight_transport as transport
-from scratchv.runtime.riscv_tensor import RiscVToolchain
-from scratchv.runtime.weight_bundle import plan_guest_memory, write_weight_bundle
+from scratchv.llm.runtime import riscv_external as runtime
+from scratchv.llm.runtime import weight_transport as transport
+from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
+from scratchv.llm.runtime.weight_bundle import plan_guest_memory, write_weight_bundle
 
 
 def _elf(path, layout, *, entry=None, machine=243, flags=5, segments=None):

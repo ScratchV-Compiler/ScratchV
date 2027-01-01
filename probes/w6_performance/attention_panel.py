@@ -1,5 +1,5 @@
 """Alternative kernels for the W6 fixed-shape, dynamic Attention score MatMul."""
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.types import DataType, OpCode
 
 

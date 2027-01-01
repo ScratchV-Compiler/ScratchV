@@ -42,7 +42,7 @@ docs/topics/html/
 .pytest_cache/
 .ruff_cache/
 # 本地调优工具构建出的 QEMU 插件（由 tuning/plugin/build.sh 生成）
-scratchv/backend/kernels/tuning/plugin/cache.so
+scratchv/cup/tuning/plugin/cache.so
 # CFG visualization artifacts (generated, never commit)
 *.dot
 *.png
@@ -55,3 +55,13 @@ scratchv/backend/kernels/tuning/plugin/cache.so
 # itself would make the negation below impossible.
 probes/w1_tiny_transformer/out/*
 !probes/w1_tiny_transformer/out/tiny_transformer_2l.onnx
+
+# 本地 FWHT 优化草稿（个人草案，不入库）
+scratchv/cup/FWHT_FUSION_PLAN.md
+scratchv/cup/FWHT_UNROLL_PLAN.md
+
+# 本地 SQLite 遗留文件
+/platform.db
+
+# 本地工程记忆，不入库
+/memory/

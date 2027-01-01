@@ -8,10 +8,10 @@ import os
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 from tests.test_tensor_c_external import arguments, host_cc, library, matmul_experiment
 
 

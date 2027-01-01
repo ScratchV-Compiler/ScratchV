@@ -22,8 +22,9 @@ def render_summary(results: object) -> tuple[str, bool]:
     docs_only = flags.get("docs_only")
     # Compute jobs may be skipped only for an explicitly classified docs PR.
     # Deployment selections are incompatible with that classification.
-    if docs_only == "true" and any(flags.get(name) != "false" for name in ("llm", "w4")):
+    if docs_only == "true" and any(flags.get(name) != "false" for name in ("llm", "w4", "phase1")):
         valid = False
+    phase1_flag = flags.get("phase1")
     w4_flag = flags.get("w4")
     include_w4 = "w4" in jobs or w4_flag != "false"
     rows = []
@@ -31,8 +32,15 @@ def render_summary(results: object) -> tuple[str, bool]:
         job = jobs.get(name)
         outcome = job.get("result") if isinstance(job, dict) else None
         requested = True
-        if name in ("test", "benchmark", "topic06"):
+        if name == "test":
             requested = docs_only == "false" if docs_only in ("true", "false") else None
+        elif name in ("benchmark", "topic06"):
+            if docs_only == "true":
+                requested = False
+            elif docs_only == "false":
+                requested = {"true": True, "false": False}.get(phase1_flag) if isinstance(phase1_flag, str) else None
+            else:
+                requested = None
         elif name not in REQUIRED:
             flag = flags.get(name)
             requested = {"true": True, "false": False}.get(flag) if isinstance(flag, str) else None

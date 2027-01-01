@@ -6,14 +6,14 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scratchv.runtime import kv_protocol
-from scratchv.runtime.kv_cache import KVCacheLayout, prepare_prefill
-from scratchv.runtime.riscv_session import (
+from scratchv.llm.runtime import kv_protocol
+from scratchv.llm.runtime.kv_cache import KVCacheLayout, prepare_prefill
+from scratchv.llm.runtime.riscv_session import (
     QemuSession, SessionExecutable, _offsets, _validate_session_metadata,
     load_session_executable, save_session_executable,
 )
-from scratchv.runtime.riscv_tensor import RiscVToolchain
-from scratchv.runtime.weight_bundle import plan_session_memory
+from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
+from scratchv.llm.runtime.weight_bundle import plan_session_memory
 from test_kv_session import artifact
 
 

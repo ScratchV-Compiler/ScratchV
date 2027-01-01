@@ -8,7 +8,7 @@ import pytest
 from probes.w2_runtime_model.run import (
     CASES, build_model, checked_inputs, check_onnx_contract, compare_logits, sample_checked,
 )
-from scratchv.runtime.llm_inputs import prepare_inputs
+from scratchv.llm.runtime.llm_inputs import prepare_inputs
 
 
 @pytest.fixture(scope="module")

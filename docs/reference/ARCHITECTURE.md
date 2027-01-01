@@ -3,6 +3,8 @@
 > **版本**: 0.3.0 | **更新**: 2026-06-05
 >
 > 本文档完整说明 ScratchV 如何将 ONNX CNN 模型编译为 RISC-V 可执行代码，覆盖 **ScratchV 原生路径（Q16.16 定点）** 和 **LLVM 路径（float32）** 两条编译管线。
+>
+> **范围提示**：本文只覆盖 CNN/DSL 的传统双路径；大模型（Qwen3）的 `ONNX → IR → Tensor-C(C11) → Zig/clang(LLVM) → RV64GC → QEMU` 路线见 [项目地图](../项目地图.md) 与 [llm-deploy-v1.0 阶段说明](../llm-deploy-v1.0/README.md)。
 
 ---
 
@@ -291,6 +293,8 @@ python scratchv/standalone/llvm_cache_compare.py \
 | **D$ 命中率** | 88.75% | 88.75% | 1:1 |
 | **D$ 缺失字节** | **19.1 亿** | **74.8 亿** | **3.9x** |
 | **综合加速比** | **1x (baseline)** | **0.23x** | **LLVM 4.4x 快** |
+
+> ⚠️ **口径提示**：本表数据存在目标平台不一致（LLVM 侧 RV64FD、ScratchV 侧 RV32IM）、统计方式不一致（`analytic` 估算）以及与 README / `docs/guide/03`（18.5 亿 vs 32.2 亿）冲突的问题，逐条记录见 [ARCHITECTURE_DESIGN.md 附录 C](ARCHITECTURE_DESIGN.md)。统一重测前不要作为对外性能结论。
 
 ### 4.3 为什么 ScratchV 慢 4.4x？
 

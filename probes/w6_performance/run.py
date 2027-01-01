@@ -15,12 +15,12 @@ from onnx import TensorProto, helper
 import onnxruntime as ort
 
 from probes.w3_qwen3_full.resources import process_memory
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.runtime.riscv_external import FRAME, MAGIC, build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime.riscv_external import FRAME, MAGIC, build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 CASES = {

@@ -63,6 +63,7 @@ def test_small_reports_both_shapes_and_keeps_full_checks_unrun(tmp_path):
     write(tmp_path, "matmul/result.json", result)
     report, ok = gate.summarize(tmp_path, "abc", "small")
     assert ok and report.count("NOT RUN") == 3
+    assert "NOT FULL W6" in report
     assert "dense | PASS" in report and "attention_scores | PASS" in report
     for r in result["runs"]:
         if r["variant"] == gate.MATMUL["attention_scores"]:
@@ -188,7 +189,7 @@ def test_prepare_lm_head_uses_original_float32_weights_and_ort(tmp_path, monkeyp
 def test_w6_workflow_only_runs_on_request_or_opted_in_schedule():
     workflow = Path(__file__).resolve().parents[1] / ".github/workflows/w6-performance.yml"
     body = yaml.load(workflow.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    assert set(body["on"]) == {"schedule", "workflow_dispatch"}
+    assert set(body["on"]) == {"workflow_dispatch", "workflow_call"}
     assert body["on"]["workflow_dispatch"]["inputs"]["mode"]["default"] == "small"
     job = body["jobs"]["measure"]
     assert "vars.W6_NIGHTLY_ENABLED == 'true'" in job["if"]

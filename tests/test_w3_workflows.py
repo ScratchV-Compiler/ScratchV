@@ -110,8 +110,7 @@ def test_preparation_fetches_history_required_by_real_onnx_benchmark_regression(
 ])
 def test_nightly_expensive_jobs_require_opt_in_or_explicit_dispatch(event, enabled, expected):
     data = workflow("w3-nightly.yml")
-    assert set(data["on"]) == {"schedule", "workflow_dispatch", "workflow_call"}
-    assert data["on"]["schedule"] == [{"cron": "23 19 * * *"}]
+    assert set(data["on"]) == {"workflow_dispatch", "workflow_call"}
     for job in data["jobs"].values():
         assert evaluate_guard(job["if"], event, enabled) is expected
     assert data["jobs"]["preparation"]["uses"] == "./.github/workflows/w3-preparation.yml"

@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
 from probes.w2_runtime.run import MANIFEST, checkout_evidence, require_environment, sha256, verify_assets
 from probes.w2_qwen3_small.run import arrays_sha256, environment
 from probes.numeric_summary import compact_metric_table, compact_metric_table_html, METRIC_EXPLANATION
-from scratchv.runtime.llm_inputs import last_valid_logits, greedy_token, prepare_inputs
+from scratchv.llm.runtime.llm_inputs import last_valid_logits, greedy_token, prepare_inputs
 from scratchv.verification.numeric_metrics import numeric_metrics
 
 SEQ, VOCAB, ATOL = 256, 151936, 1e-5
@@ -161,7 +161,7 @@ def source_evidence():
              ROOT / "scratchv/verification/numeric_metrics.py",
              ROOT / "probes/w2_qwen3_small/model.py", ROOT / "probes/w2_qwen3_small/run.py",
              ROOT / "probes/w1_qwen3_export/manifest.json",
-             ROOT / "scratchv/runtime/qwen3_tokenizer.py", ROOT / "scratchv/runtime/llm_inputs.py",
+             ROOT / "scratchv/llm/runtime/qwen3_tokenizer.py", ROOT / "scratchv/llm/runtime/llm_inputs.py",
              ROOT / "scratchv/frontend/onnx_parser.py", ROOT / "scratchv/verification/ir_interpreter.py",
              ROOT / "scratchv/verification/ir_numpy_ops.py", ROOT / "scratchv/pass_manager.py",
              ROOT / "scratchv/pass_interface.py", ROOT / "scratchv/ir/types.py", ROOT / "scratchv/ir/builder.py",
@@ -181,7 +181,7 @@ def run_probe(directory, out, report):
     from scratchv.analysis.ir_verifier import verify_ir
     from scratchv.frontend.onnx_parser import ONNXParser
     from scratchv.pass_manager import create_optimization_pass_manager
-    from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
+    from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
     from scratchv.verification.ir_interpreter import IRInterpreter
 
     def require_valid(program):
@@ -189,7 +189,7 @@ def run_probe(directory, out, report):
         if not valid:
             raise ValueError(f"Invalid shared IR: {errors}")
 
-    from scratchv.runtime import llm_inputs
+    from scratchv.llm.runtime import llm_inputs
     modules = {"onnx_parser": sys.modules[ONNXParser.__module__],
                "ir_interpreter": sys.modules[IRInterpreter.__module__],
                "llm_inputs": llm_inputs,

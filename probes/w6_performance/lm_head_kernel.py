@@ -1,6 +1,6 @@
 """Use the production opt-in LM head implementation in the isolated W6 probe."""
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 
 
 def generate_vocab_blocked(program, bindings):

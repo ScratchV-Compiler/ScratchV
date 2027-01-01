@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from probes.w2_backend_ops import run as probe
-from scratchv.runtime.riscv_tensor import RiscVTensorTimeoutError
+from scratchv.llm.runtime.riscv_tensor import RiscVTensorTimeoutError
 
 
 @pytest.fixture

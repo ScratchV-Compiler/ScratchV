@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from probes.w6_performance.attention_chain_kernel import _replace_part
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
 

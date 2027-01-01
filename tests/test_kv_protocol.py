@@ -3,9 +3,9 @@ import struct
 from types import SimpleNamespace
 import numpy as np
 import pytest
-from scratchv.runtime import kv_protocol as p
-from scratchv.runtime.kv_cache import KVCacheLayout
-from scratchv.runtime.riscv_session import QemuSession
+from scratchv.llm.runtime import kv_protocol as p
+from scratchv.llm.runtime.kv_cache import KVCacheLayout
+from scratchv.llm.runtime.riscv_session import QemuSession
 
 
 def test_stream_split_and_coalesced_messages():
@@ -70,7 +70,7 @@ def mock_session(tmp_path,monkeypatch,response):
     session.serial=Serial(response)
     session.qmp=QMP()
     session.process=SimpleNamespace(returncode=None,poll=lambda:None,wait=lambda timeout:None)
-    monkeypatch.setattr('scratchv.runtime.riscv_session._stop_process_tree',lambda *a:None)
+    monkeypatch.setattr('scratchv.llm.runtime.riscv_session._stop_process_tree',lambda *a:None)
     monkeypatch.setattr(session,'_dump',lambda *a:np.zeros((1,1,128),np.float32).tobytes())
     return session
 

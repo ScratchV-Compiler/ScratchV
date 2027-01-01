@@ -64,7 +64,7 @@ python probes/w1_qwen3_export/run.py --mode export \
 ```
 
 This mode checks the pinned source weights, configuration and tokenizer
-hashes, then delegates to the existing `export_qwen3_onnx.py`. It does not
+hashes, then delegates to the existing `scripts/export_qwen3_onnx.py`. It does not
 implement a second exporter. The model directory must be empty; each heavy
 reference/export/packing/verification stage runs in its own process. The
 exporter's numerical gate compares valid-token logits with PyTorch using

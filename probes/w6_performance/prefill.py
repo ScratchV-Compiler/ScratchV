@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scratchv.runtime.kv_cache import prepare_decode, prepare_prefill
+from scratchv.llm.runtime.kv_cache import prepare_decode, prepare_prefill
 
 ATOL = 1e-3
 PROMPT = [1, 2, 3, 4, 5]
@@ -47,7 +47,7 @@ def relative(path):
 
 def compile_graph(path, mode):
     from scratchv.frontend.onnx_parser import ONNXParser
-    from scratchv.backend.tensor_c_codegen import TensorCCodegen
+    from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 
     parser = ONNXParser()
     program = parser.parse(str(path), mmap_external_data=True)
@@ -197,8 +197,8 @@ def statistics_report(pairs):
 def run(args, report):
     import torch
     from scripts.export_qwen3_kv_onnx import export_models
-    from scratchv.runtime.riscv_session import build_session, QemuSession
-    from scratchv.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.riscv_session import build_session, QemuSession
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
 
     torch.set_num_threads(1)
     directory = args.output_dir

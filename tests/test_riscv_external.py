@@ -13,13 +13,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import RiscVToolchain, discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
-from scratchv.runtime import riscv_external as runtime
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import RiscVToolchain, discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime import riscv_external as runtime
 
 
 def artifact(**codegen_options):
@@ -63,7 +63,7 @@ def test_external_build_respects_zig_cache_environment(
         build_external(model, tmp_path / "weights", tmp_path / "build",
                        RiscVToolchain(("zig", "cc"), "unused-qemu"))
     expected = (tmp_path / selected if selected else
-                Path(runtime.__file__).resolve().parents[2] / "output" / ".riscv-zig-cache")
+                Path(__file__).resolve().parents[1] / "output" / ".riscv-zig-cache")
     assert len(received) == 1
     assert received[0]["ZIG_GLOBAL_CACHE_DIR"] == str(expected.resolve())
     assert received[0]["ZIG_LOCAL_CACHE_DIR"] == str(tmp_path / "build" / ".zig-cache")
@@ -115,8 +115,8 @@ def test_external_rv64_without_weights(tmp_path, empty):
 
 def _stub_executable(tmp_path):
     """A valid ELF/container for process-lifecycle tests; no numerical execution."""
-    from scratchv.runtime.weight_bundle import plan_guest_memory
-    from scratchv.runtime.riscv_tensor import RiscVToolchain
+    from scratchv.llm.runtime.weight_bundle import plan_guest_memory
+    from scratchv.llm.runtime.riscv_tensor import RiscVToolchain
     builder = IRBuilder()
     x = Value("x", shape=(1,))
     builder.new_function("main", [x])
@@ -400,9 +400,9 @@ def test_posix_sigterm_reaps_owned_process_session(tmp_path):
     worker = tmp_path / "worker.py"
     worker.write_text(
         "from pathlib import Path\nimport numpy as np\n"
-        "from scratchv.runtime.riscv_external import ExternalExecutable, run_external\n"
-        "from scratchv.runtime.riscv_tensor import RiscVToolchain\n"
-        "from scratchv.backend.tensor_c_codegen import TensorSpec\n"
+        "from scratchv.llm.runtime.riscv_external import ExternalExecutable, run_external\n"
+        "from scratchv.llm.runtime.riscv_tensor import RiscVToolchain\n"
+        "from scratchv.llm.codegen.tensor_c_codegen import TensorSpec\n"
         "from scratchv.ir.types import DataType\n"
         "spec=TensorSpec('x',DataType.FLOAT32,(1,))\n"
         f"exe=ExternalExecutable(Path({str(executable.elf_path)!r}),"

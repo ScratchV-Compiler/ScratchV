@@ -166,7 +166,7 @@ def summarize(root, commit, mode):
     check("perf:memory", memory, selected=full)
     check("regression:numeric / W6 full_seed_0", regression, selected=full)
     success = all(status != "FAIL" for _, status, _ in rows)
-    title = ("PASS" if full else "small checks passed") if success else "FAIL"
+    title = ("PASS" if full else "small checks passed (NOT FULL W6)") if success else "FAIL"
     lines = [f"## W6 {mode} · {title}", "", f"Commit `{commit}`", "",
              "| Check | Result | Measurement |", "| --- | --- | --- |"]
     for label, status, message in rows:

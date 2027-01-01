@@ -29,12 +29,12 @@ from probes.w3_qwen3_full.cases import CASE_NAMES, input_cases
 from probes.w3_qwen3_full.comparison import compare_positions
 from probes.w3_qwen3_full.worker import checkpoint_schema, checked_tensor, save_array
 from probes.w4_qwen3_full.run import ATOL, CoreNamespace, add_core_argument, save_executable, spec_json
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.types import BasicBlock, DataType, Function, Instruction, OpCode, Program
-from scratchv.runtime.riscv_harts import resolve_cores
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime.riscv_harts import resolve_cores
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 CHECKPOINT_NAMES = ("embedding", *(f"layer_{i}.output" for i in range(28)), "final_norm")
 

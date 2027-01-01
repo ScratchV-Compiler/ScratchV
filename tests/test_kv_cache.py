@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
-from scratchv.runtime.kv_cache import KVCacheLayout,prepare_prefill,prepare_decode,cached_logits
-from scratchv.runtime.cached_generation import generate_cached
-from scratchv.runtime.generation import GenerationCancelledError
+from scratchv.llm.runtime.kv_cache import KVCacheLayout,prepare_prefill,prepare_decode,cached_logits
+from scratchv.llm.runtime.cached_generation import generate_cached
+from scratchv.llm.runtime.generation import GenerationCancelledError
 from tests.test_generation import Tokenizer
 
 

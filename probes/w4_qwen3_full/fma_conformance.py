@@ -22,11 +22,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from probes.w3_common import atomic_text, new_output_dir, sha256_file
-from scratchv.backend.tensor_c_codegen import TensorCArtifact, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact, TensorSpec
 from scratchv.ir.types import DataType
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 CASES = (
     {"name": "rounding_sensitive", "input_bits": (0xBE58B5EB, 0x3ED3B8B4, 0xBF01BEA9),

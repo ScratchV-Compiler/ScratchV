@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.ir.types import DataType, Value
 from scratchv.verification.fp32_eigen import mean_last
 from tests.test_tensor_c_codegen import builder

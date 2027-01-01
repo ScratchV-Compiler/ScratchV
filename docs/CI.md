@@ -15,9 +15,12 @@
 
 ## 哪些改动会运行哪些检查
 
-- 普通代码 PR 运行通用测试、编译器 benchmark、Topic06 和 Linux 文档检查。`scripts/ci_scopes.json` 指定哪些路径还需要模型部署和 W4/W5 小图验证。
-- 只有 PR 中的**全部改动**均在 `scripts/ci_scope.py` 的六个普通说明文件内，且没有选中部署专项时，才仅检查公开命令、Bash 语法和文档链接。名单包括根目录的 `README.md`、`CONTRIBUTING.md`、`docs/INDEX.md`，以及 `docs/guide` 下的编译器概念、指标解读和故障排除指南。
-- 改动部署文档、加入名单外文件、混合代码与文档，或从名单外路径移动文件，均使用完整的常规 PR 检查。主干推送也执行常规测试和 benchmark。路径判断使用 PR 的 merge-base diff，同时检查改名前后的路径。
+- 普通代码 PR 运行通用测试和 Linux 文档检查；编译器 benchmark 与 Topic06 只在改动不是纯第 1.5 期专属路径时运行（`phase1` 输出）：只改 `scratchv/llm/**`、`probes/**`、第 1.5 期脚本/测试、`scratchv/cup/**`、`docker/llm-deploy/**` 等路径时会跳过，但仍运行 `test`；第一期核心和共享配置改动保持运行。`phase1` 的跳过清单取 `ci_scopes.json` 的 `llm` 与 `w4` 配置，另加 `docs/**` 与 `scratchv/cup/**`；新增 LLM/W4 专属路径只需改 `ci_scopes.json` 一处。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
+  - `llm`：`scratchv/llm/**`、`probes/**`、`assets/qwen3-0.6b/**`、部署入口脚本、测试与 `docker/llm-deploy/**`。
+  - `w4`：`scratchv/llm/**`、W4/W5 相关探针/脚本/测试；`scratchv/cup/**` 与只在第一期使用的原生后端改动不触发这两套部署检查。
+  - 共享核心和共享配置由 `ci_scope.py` 的 `CORE_PATHS` / `SHARED_PATHS` 统一附加，会同时选中两个 scope 并保持 `phase1=true`。共享核心包括 `scratchv/__init__.py`、`ir/**`、`optimizer/**`、`verification/**`、`frontend/**`（含 `__init__.py` 与 DSL 模块）、`analysis/**`、`compiler.py`、`main.py`、`pass_manager.py`、`pass_interface.py`、`assembly_passes.py`，以及 LLM 契约测试会导入的整个 `backend/**`（导入任一子模块会执行 `backend/__init__.py` 的导入链）。
+- 只有 PR 中的**全部改动**都是 Markdown 文档（`docs/**/*.md`、`README.md`、`CONTRIBUTING.md`、`CLAUDE.md`），且没有选中部署专项时，才走 docs-only：只检查公开命令、Bash 语法和文档链接。
+- 改动非 Markdown 文件、混合代码与文档，或从名单外路径移入文档，仍使用完整的常规 PR 检查。主干推送也执行常规测试和 benchmark。路径判断使用 PR 的 merge-base diff，同时检查改名前后的路径。
 - `CI acceptance` 核对所选任务成功，未选择的任务显示 `NOT RUN`。无法取得范围、必要任务缺失、失败、意外跳过或取消都会使验收失败。新 PR 提交会取消该 PR 的旧运行。
 - `AI Code Review` 独立运行，从可信的基础分支读取配置并使用评论权限。普通测试执行 PR 代码。仓库若通过任务名称设置分支保护，维护者应在发布改名后的任务时核对所需检查。
 
@@ -26,14 +29,29 @@
 | 文件 | 用途 |
 | --- | --- |
 | [ci.yml](../.github/workflows/ci.yml) | 普通 PR 总入口、benchmark、总验收和主干 Pages 发布 |
-| [topic06-benchmark.yml](../.github/workflows/topic06-benchmark.yml) | DSL 案例的编译、执行和报告 |
-| [llm-deploy.yml](../.github/workflows/llm-deploy.yml) | W1/W2 及相关模型检查、W3/W4/W5 手动入口和完整验证摘要 |
-| [w3-preparation.yml](../.github/workflows/w3-preparation.yml) | W3 准备检查、子图和相关单测 |
-| [w3-full-numeric.yml](../.github/workflows/w3-full-numeric.yml) | 完整模型 IR 与 ONNX Runtime 的数值对比 |
-| [w3-nightly.yml](../.github/workflows/w3-nightly.yml) | 组合 W3 两个任务，要求都成功。定时执行受仓库开关控制 |
-| [w4-full-numeric.yml](../.github/workflows/w4-full-numeric.yml) | 默认运行小图，可显式选择 W4 单次完整前向或 W5 容器三例生成 |
-| [w4-nightly.yml](../.github/workflows/w4-nightly.yml) | 按仓库开关运行 W4 完整前向 |
-| [ai-code-review.yml](../.github/workflows/ai-code-review.yml) | 获取 PR 文件、分批审查、汇总审查覆盖情况；本轮未修改 |
+| [topic06-benchmark.yml](../.github/workflows/topic06-benchmark.yml) | 第一期 DSL 案例的编译、执行和报告 |
+| [llm-deploy.yml](../.github/workflows/llm-deploy.yml) | 第 1.5 期总入口：PR 跑 W1/W2；手动可显式选择 W3/W4/W5/W6，并输出完整验证摘要 |
+| [llm-nightly.yml](../.github/workflows/llm-nightly.yml) | 唯一总定时入口：定时时始终运行 W1/W2，并按仓库变量分派 W3/W4/W6；手动触发时需勾选 `run_llm` / `run_w3` / `run_w4` / `run_w6`（默认全不勾），只跑选中的套件 |
+| [w3-preparation.yml](../.github/workflows/w3-preparation.yml) | W3 准备检查、子图和相关单测（可复用/手动） |
+| [w3-full-numeric.yml](../.github/workflows/w3-full-numeric.yml) | 完整模型 IR 与 ONNX Runtime 的数值对比（可复用/手动） |
+| [w3-nightly.yml](../.github/workflows/w3-nightly.yml) | 组合 W3 两个任务，要求都成功；由 `llm-nightly.yml` 或手动调用 |
+| [w4-full-numeric.yml](../.github/workflows/w4-full-numeric.yml) | `LLM full validation (W4/W5)`：默认运行小图，可显式选择 W4 单次完整前向或 W5 容器三例生成 |
+| [w4-nightly.yml](../.github/workflows/w4-nightly.yml) | 手动 dispatch 直接运行 W4 完整前向；定时/被调用仍要求 `W4_NIGHTLY_ENABLED=true` |
+| [w6-performance.yml](../.github/workflows/w6-performance.yml) | W6 性能与数值检查；可由 `llm-deploy.yml` 手动选择（默认 `full`）、`llm-nightly.yml` 或手动调用；small 模式会明确标注 `NOT FULL W6` |
+| [ai-code-review.yml](../.github/workflows/ai-code-review.yml) | 获取 PR 文件、分批审查、汇总审查覆盖情况 |
+
+> 定时入口统一在 `llm-nightly.yml`；`w3-nightly.yml`、`w4-nightly.yml`、`w6-performance.yml` 自身不再带 cron，只保留手动/`workflow_call` 入口。各套是否执行仍由仓库变量 `W3_NIGHTLY_ENABLED`、`W4_NIGHTLY_ENABLED`、`W6_NIGHTLY_ENABLED` 控制。
+
+### 测试归属
+
+| 阶段 | 测试位置 | 运行方式 |
+| --- | --- | --- |
+| 第一期 · 编译器核心与 14 课题 | `tests/test_*.py`（不含 w1–w6 系列）、`tests/topic06/`、`tests/fixtures/`、`tests/stress/`、`benchmarks/` | 默认 `make test` / `ci.yml` 的 `test` 与 `benchmark` |
+| 第 1.5 期 · 大模型部署 | `tests/llm-deploy/{w1,w2,w5,w6}/`，以及顶层 `test_w1_*`–`test_w6_*`、`test_generation.py`、`test_conversation.py`、`test_kv*.py` 等 | `tests/llm-deploy` 被 pytest `norecursedirs` 排除，需显式 `python -m pytest tests/llm-deploy`；部署专项由对应 workflow 运行 |
+| ScratchV 杯 | 无独立测试目录与 CI | 使用 `scratchv/cup/*_tune.py` / `tuning/` 在本地测量 |
+| 第二期 | 暂无代码与 CI | 规划中 |
+
+测试归属清单维护在 [scripts/test_scopes.json](../scripts/test_scopes.json)，说明见 [tests/README.md](../tests/README.md)；`tests/test_test_ownership.py` 会检查新增部署测试是否已归入清单。目前 `test` 任务仍运行全量测试，后续按该清单拆分。
 
 工作流调用的主要脚本：
 

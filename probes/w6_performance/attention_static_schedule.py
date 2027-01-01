@@ -2,7 +2,7 @@
 from dataclasses import replace
 
 from probes.w6_performance.attention_panel import _shared_blocks
-from scratchv.backend.tensor_c_codegen import TensorCArtifact
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact
 
 
 def with_static_schedule(artifact: TensorCArtifact) -> TensorCArtifact:

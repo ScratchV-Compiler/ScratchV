@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from scratchv.runtime.llm_inputs import (
+from scratchv.llm.runtime.llm_inputs import (
     QWEN3_VOCAB_SIZE, SEQ_LENGTH, build_attention_mask, generation_stop_reason,
     greedy_next_token, greedy_token, last_valid_logits, prepare_inputs,
 )

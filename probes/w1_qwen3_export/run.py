@@ -43,7 +43,7 @@ def sha256(path):
 
 def source_fingerprints():
     result = {}
-    for name in ("probes/w1_qwen3_export/run.py", "export_qwen3_onnx.py",
+    for name in ("probes/w1_qwen3_export/run.py", "scripts/export_qwen3_onnx.py",
                  "probes/w1_qwen3_export/manifest.json"):
         try:
             result[name] = {"sha256": sha256(ROOT / name)}
@@ -344,7 +344,7 @@ def export_model(args):
     output = args.model_dir.resolve()
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Export requires an empty model directory")
-    script = ROOT / "export_qwen3_onnx.py"
+    script = ROOT / "scripts/export_qwen3_onnx.py"
     if not script.is_file():
         raise FileNotFoundError(f"Missing existing exporter: {script}")
     command = [sys.executable, "-X", "utf8", "-B", str(script), "--model-dir", str(source),

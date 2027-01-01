@@ -12,7 +12,7 @@ pytest.importorskip("onnxruntime")
 from probes.w3_attention import run as attention
 from probes.w3_attention.cases import attention_case
 from probes.w3_full_preflight import run as preflight
-from scratchv.runtime.riscv_tensor import RiscVTensorExecutionError, RiscVTensorTimeoutError
+from scratchv.llm.runtime.riscv_tensor import RiscVTensorExecutionError, RiscVTensorTimeoutError
 
 
 @pytest.mark.parametrize("gate", [attention, preflight], ids=["attention", "full_preflight"])

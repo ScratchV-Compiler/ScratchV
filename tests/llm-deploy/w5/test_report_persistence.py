@@ -5,7 +5,7 @@ import signal
 
 import pytest
 
-from scratchv.runtime.generation import GenerationCancelledError
+from scratchv.llm.runtime.generation import GenerationCancelledError
 
 
 @pytest.mark.parametrize("error", [

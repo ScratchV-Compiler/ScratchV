@@ -26,10 +26,10 @@ def prepare(assets, directory, size):
     from probes.w6_performance.lm_head_case import load_case
     from probes.w6_performance.lm_head_kernel import generate_vocab_blocked
     from probes.w6_performance.lm_head_timing import instrument, read_timebase, timing_address
-    from scratchv.backend.tensor_c_codegen import TensorCCodegen
-    from scratchv.runtime.riscv_external import build_external
-    from scratchv.runtime.riscv_tensor import discover_toolchain
-    from scratchv.runtime.weight_bundle import write_weight_bundle
+    from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
+    from scratchv.llm.runtime.riscv_external import build_external
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.weight_bundle import write_weight_bundle
     import numpy as np
     import onnxruntime as ort
 
@@ -95,7 +95,7 @@ def run_trial(assets, directory, size, variant, round_id):
     from probes.w6_performance.lm_head_case import load_case
     from probes.w6_performance.lm_head_timing import capture_ticks, read_timing
     from probes.w6_performance.run import collect_pair
-    from scratchv.runtime.riscv_external import run_external
+    from scratchv.llm.runtime.riscv_external import run_external
 
     case = load_case(assets, VOCABS[size])
     setup = json.loads((directory / "setup.json").read_text())

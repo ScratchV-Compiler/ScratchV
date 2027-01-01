@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorCCodegenError
 from scratchv.frontend.onnx_parser import ONNXParser
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType as D, OpCode, Value

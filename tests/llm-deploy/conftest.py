@@ -22,7 +22,7 @@ from scratchv.analysis.ir_verifier import verify_ir
 from scratchv.compiler import CompilerConfig, CompilerDriver
 from scratchv.frontend.onnx_parser import ONNXParser
 from scratchv.pass_manager import create_optimization_pass_manager
-from scratchv.runtime.riscv_tensor import (
+from scratchv.llm.runtime.riscv_tensor import (
     build_riscv_tensor, discover_toolchain, run_riscv_tensor,
 )
 from scratchv.verification.ir_interpreter import IRInterpreter
@@ -62,7 +62,7 @@ def tokenizer_dir(repository_root: Path) -> Path:
 def tokenizers(tokenizer_dir: Path) -> tuple:
     from probes.w2_runtime.run import require_environment
     from transformers import AutoTokenizer
-    from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
+    from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
 
     require_environment()
     adapter = Qwen3Tokenizer.from_directory(tokenizer_dir)

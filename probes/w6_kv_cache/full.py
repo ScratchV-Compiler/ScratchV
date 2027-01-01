@@ -20,8 +20,8 @@ import traceback
 import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scratchv.runtime.kv_cache import KVCacheLayout, prepare_prefill, prepare_decode
-from scratchv.runtime.qwen3_tokenizer import Qwen3Tokenizer
+from scratchv.llm.runtime.kv_cache import KVCacheLayout, prepare_prefill, prepare_decode
+from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
 
 # Match the pinned text tokenizer so the validated executable is reusable by
 # scripts/run_inference.py without changing its padding contract.
@@ -320,7 +320,7 @@ def baseline_stage(args, report):
 
 def compile_artifacts(directory):
     from scratchv.frontend.onnx_parser import ONNXParser
-    from scratchv.backend.tensor_c_codegen import TensorCCodegen
+    from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
     artifacts=[]
     for mode in ('prefill','decode'):
         parser=ONNXParser()
@@ -335,8 +335,8 @@ def compile_artifacts(directory):
 
 
 def build_stage(args,report):
-    from scratchv.runtime.riscv_session import build_session,save_session_executable
-    from scratchv.runtime.riscv_tensor import discover_toolchain
+    from scratchv.llm.runtime.riscv_session import build_session,save_session_executable
+    from scratchv.llm.runtime.riscv_tensor import discover_toolchain
     artifacts=compile_artifacts(args.output_dir)
     for mode,a in zip(('prefill','decode'),artifacts):
         (args.output_dir/f'{mode}.c').write_text(a.source)
@@ -355,7 +355,7 @@ def host_stage(args,report):
     import ctypes
     import shutil
     import subprocess
-    from scratchv.runtime.riscv_session import load_session_executable
+    from scratchv.llm.runtime.riscv_session import load_session_executable
     golden = reference_steps(args.output_dir, 'host')
     exe=load_session_executable(args.output_dir/'executable.json')
     rows=exe.evidence['weight_mappings']
@@ -397,7 +397,7 @@ def host_stage(args,report):
 
 
 def qemu_stage(args,report):
-    from scratchv.runtime.riscv_session import QemuSession,load_session_executable
+    from scratchv.llm.runtime.riscv_session import QemuSession,load_session_executable
     from probes.w4_qwen3_full.fma_conformance import run_probe
     golden = reference_steps(args.output_dir, 'qemu')
     exe=load_session_executable(args.output_dir/'executable.json')
@@ -410,7 +410,7 @@ def qemu_stage(args,report):
     session=QemuSession(exe,args.output_dir/'qemu',timeout=args.timeout)
     try:
         from dataclasses import asdict
-        from scratchv.runtime.cached_generation import generate_cached
+        from scratchv.llm.runtime.cached_generation import generate_cached
         tokenizer=Qwen3Tokenizer.from_directory(ROOT/'assets/qwen3-0.6b/tokenizer')
         class AuditedSession:
             def reset(self):

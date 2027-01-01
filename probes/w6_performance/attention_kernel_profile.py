@@ -16,7 +16,7 @@ from probes.w6_performance.attention_profile import (
     CASE, CLAIM_ARRAY, _rewrite_callback, capture_counters, claim_worker_source, replace_once,
 )
 from probes.w6_performance.lm_head_timing import read_timebase
-from scratchv.runtime import riscv_external as runtime
+from scratchv.llm.runtime import riscv_external as runtime
 
 
 MODES = ("outer", "panel", "tile")

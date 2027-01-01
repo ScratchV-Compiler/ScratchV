@@ -14,9 +14,9 @@ from probes.w6_performance import run
 from probes.w6_performance.attention_chain_kernel import attention_chain_artifact
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
-from scratchv.runtime.riscv_external import build_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime.riscv_external import build_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 CASE = "transpose-matmul-softmax"

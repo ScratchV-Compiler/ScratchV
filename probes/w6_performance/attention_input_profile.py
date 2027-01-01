@@ -14,8 +14,8 @@ from probes.w6_performance import run
 from probes.w6_performance.attention_input_checks import with_input_checks
 from probes.w6_performance.attention_profile import capture_counters
 from probes.w6_performance.lm_head_timing import read_timebase
-from scratchv.runtime import riscv_external as runtime
-from scratchv.runtime.riscv_tensor import input_layout
+from scratchv.llm.runtime import riscv_external as runtime
+from scratchv.llm.runtime.riscv_tensor import input_layout
 
 CASE = "attention_scores"
 KERNEL = "4x4-checked-parallel-copy"

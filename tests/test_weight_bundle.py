@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
 from scratchv.ir.types import DataType
-from scratchv.runtime import weight_bundle as wb
+from scratchv.llm.runtime import weight_bundle as wb
 
 
 def _spec(name, shape, dtype=DataType.FLOAT32):

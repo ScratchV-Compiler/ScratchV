@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, wjy_dev, jzj_dev]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -26,6 +26,7 @@ jobs:
       llm: ${{ steps.scope.outputs.llm }}
       w4: ${{ steps.scope.outputs.w4 }}
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      phase1: ${{ steps.scope.outputs.phase1 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -50,7 +51,7 @@ jobs:
 
   topic06:
     needs: scope
-    if: needs.scope.outputs.docs_only == 'false'
+    if: needs.scope.outputs.docs_only == 'false' && (github.event_name != 'pull_request' || needs.scope.outputs.phase1 == 'true')
     name: Topic 06 benchmark
     uses: ./.github/workflows/topic06-benchmark.yml
 
@@ -230,7 +231,7 @@ jobs:
   # ═════════════════════════════════════════════════════════════════════════
   benchmark:
     needs: scope
-    if: needs.scope.outputs.docs_only == 'false'
+    if: needs.scope.outputs.docs_only == 'false' && (github.event_name != 'pull_request' || needs.scope.outputs.phase1 == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:

@@ -7,13 +7,13 @@ import subprocess
 import numpy as np
 import pytest
 
-from scratchv.backend.tensor_c_codegen import TensorCArtifact, TensorCCodegen, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact, TensorCCodegen, TensorSpec
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
-from scratchv.runtime.riscv_external import ExternalExecutable, build_external, run_external
-from scratchv.runtime.riscv_harts import UNSET, read_cores, resolve_cores, resolve_harts, select_cores
-from scratchv.runtime.riscv_tensor import RiscVToolchain, discover_toolchain
-from scratchv.runtime.weight_bundle import MIB, plan_guest_memory, write_weight_bundle
+from scratchv.llm.runtime.riscv_external import ExternalExecutable, build_external, run_external
+from scratchv.llm.runtime.riscv_harts import UNSET, read_cores, resolve_cores, resolve_harts, select_cores
+from scratchv.llm.runtime.riscv_tensor import RiscVToolchain, discover_toolchain
+from scratchv.llm.runtime.weight_bundle import MIB, plan_guest_memory, write_weight_bundle
 
 
 SOURCE = r"""
@@ -274,7 +274,7 @@ def test_worker_trap_is_reported_by_master_without_waiting_for_timeout(tmp_path)
 @pytest.mark.skipif(not os.environ.get("SCRATCHV_QEMU"), reason="explicit RV64 tools required")
 def test_four_hart_worker_timeout_reaps_owned_qemu_and_saves_failure(tmp_path, monkeypatch):
     import json
-    from scratchv.runtime import riscv_external as runtime
+    from scratchv.llm.runtime import riscv_external as runtime
 
     source = SOURCE.replace(
         "struct context *context=opaque;",
@@ -463,8 +463,8 @@ def test_new_core_api_runs_small_graph_and_reuses_legacy_build_evidence(tmp_path
     ["-DSCRATCHV_CORES=4", "-DSCRATCHV_HARTS=4"],
 ])
 def test_runtime_macro_aliases_support_existing_c_and_assembly(definitions):
-    from scratchv.runtime.riscv_harts import STARTUP_ASSEMBLY, WORKER_SOURCE
-    from scratchv.backend.tensor_c_codegen import _EXTERNAL_PRELUDE
+    from scratchv.llm.runtime.riscv_harts import STARTUP_ASSEMBLY, WORKER_SOURCE
+    from scratchv.llm.codegen.tensor_c_codegen import _EXTERNAL_PRELUDE
     compiler = shutil.which("cc")
     if not compiler:
         pytest.skip("host C preprocessor required")
@@ -478,8 +478,8 @@ def test_runtime_macro_aliases_support_existing_c_and_assembly(definitions):
 
 
 def test_runtime_macro_alias_conflicts_are_rejected():
-    from scratchv.runtime.riscv_harts import STARTUP_ASSEMBLY, WORKER_SOURCE
-    from scratchv.backend.tensor_c_codegen import _EXTERNAL_PRELUDE
+    from scratchv.llm.runtime.riscv_harts import STARTUP_ASSEMBLY, WORKER_SOURCE
+    from scratchv.llm.codegen.tensor_c_codegen import _EXTERNAL_PRELUDE
     compiler = shutil.which("cc")
     if not compiler:
         pytest.skip("host C preprocessor required")

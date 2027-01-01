@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scratchv.runtime.riscv_harts import UNSET, read_cores
+from scratchv.llm.runtime.riscv_harts import UNSET, read_cores
 
 POLICIES = {"cores": 4, "matmul_policy": "blocked_fma", "matmul_tile": "2x4",
             "matmul_rhs_layout": "column-panel", "mean_policy": "two-four-lane-last-axis",

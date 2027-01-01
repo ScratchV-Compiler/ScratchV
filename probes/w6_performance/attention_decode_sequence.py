@@ -5,7 +5,7 @@ import re
 
 from probes.w6_performance.attention_decode_native import native_artifact
 from probes.w6_performance.attention_profile import replace_once
-from scratchv.backend.tensor_c_codegen import TensorCCodegen, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen, TensorSpec
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import DataType, Value
 

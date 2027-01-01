@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from probes.w4_qwen3_full import host_diagnostic as host
-from scratchv.backend.tensor_c_codegen import TensorCCodegen
+from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.ir.builder import IRBuilder
 from scratchv.ir.types import Value
 

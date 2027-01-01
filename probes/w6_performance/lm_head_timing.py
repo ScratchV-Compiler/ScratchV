@@ -10,7 +10,7 @@ import struct
 import subprocess
 from unittest.mock import patch
 
-from scratchv.runtime import riscv_external
+from scratchv.llm.runtime import riscv_external
 
 
 _SYMBOL = "sv_w6_lm_head_ticks"

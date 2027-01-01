@@ -110,7 +110,7 @@ def test_git_unavailable_archive_is_not_failed(monkeypatch, tmp_path):
 
 
 def test_new_source_files_have_fingerprints(tmp_path):
-    path = tmp_path / "scratchv/runtime/new.py"
+    path = tmp_path / "scratchv/llm/runtime/new.py"
     path.parent.mkdir(parents=True)
     path.write_text("x = 1\n")
     before = runner.source_fingerprints(tmp_path)
@@ -293,7 +293,7 @@ def test_real_acceptance_supervisor_cancellation_cleans_nested_worker(tmp_path, 
               "pid=os.getpid();stat=Path(f'/proc/{pid}/stat').read_text();"
               f"Path({str(pidfile)!r}).write_text(json.dumps([pid,stat.rsplit(')',1)[1].split()[19]]));"
               "time.sleep(60)")
-    probe = ("import sys;from scratchv.runtime.riscv_tensor import _run_process;"
+    probe = ("import sys;from scratchv.llm.runtime.riscv_tensor import _run_process;"
              f"_run_process([sys.executable,'-B','-c',{worker!r}],cwd=None,timeout=50)")
     supervisor = (
         "import sys;from scripts import run_w2_acceptance as r;"
@@ -355,7 +355,7 @@ def test_supervisor_cancels_nested_worker_session(tmp_path):
               "pid=os.getpid();stat=Path(f'/proc/{pid}/stat').read_text();"
               f"Path({str(pidfile)!r}).write_text(json.dumps([pid,stat.rsplit(')',1)[1].split()[19]]));"
               "time.sleep(60)")
-    probe = ("import sys;from scratchv.runtime.riscv_tensor import _run_process;"
+    probe = ("import sys;from scratchv.llm.runtime.riscv_tensor import _run_process;"
              f"_run_process([sys.executable,'-B','-c',{worker!r}],cwd=None,timeout=50)")
     unrelated = subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"],
                                  start_new_session=True)

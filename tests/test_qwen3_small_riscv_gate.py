@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from probes.w2_qwen3_small import riscv as probe
-from scratchv.runtime.riscv_tensor import RiscVTensorExecutionError, RiscVTensorTimeoutError
+from scratchv.llm.runtime.riscv_tensor import RiscVTensorExecutionError, RiscVTensorTimeoutError
 
 
 @pytest.fixture

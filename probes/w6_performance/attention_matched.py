@@ -13,11 +13,11 @@ from probes.w6_performance.attention_profile import ARRAY, TIMER, capture_counte
 from probes.w6_performance.lm_head_timing import read_timebase
 from probes.w6_performance.run import ROOT, ort_matmul
 from probes.w6_performance.rvv_platform import RVV_CPU, rvv_toolchain
-from scratchv.backend.tensor_c_codegen import TensorCArtifact, TensorSpec
+from scratchv.llm.codegen.tensor_c_codegen import TensorCArtifact, TensorSpec
 from scratchv.ir.types import DataType
-from scratchv.runtime.riscv_external import build_external, run_external
-from scratchv.runtime.riscv_tensor import discover_toolchain
-from scratchv.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.runtime.riscv_external import build_external, run_external
+from scratchv.llm.runtime.riscv_tensor import discover_toolchain
+from scratchv.llm.runtime.weight_bundle import write_weight_bundle
 
 
 TILES = 256

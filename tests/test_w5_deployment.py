@@ -12,7 +12,7 @@ import time
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/deploy_w5.sh"
+SCRIPT = ROOT / "scripts/deploy_llm_container.sh"
 
 
 @pytest.fixture
@@ -153,7 +153,7 @@ def test_mount_delimiter_is_rejected_before_build(setup):
 
 def test_container_copy_inputs_exist_and_do_not_include_assets():
     # Detect a missing packaged entry point without claiming an image was built.
-    dockerfile = ROOT / "deployment/w5/Dockerfile"
+    dockerfile = ROOT / "docker/llm-deploy/Dockerfile"
     for line in dockerfile.read_text().splitlines():
         if not line.startswith("COPY "):
             continue
@@ -165,7 +165,7 @@ def test_container_copy_inputs_exist_and_do_not_include_assets():
 def test_packaged_cli_help_resolves_transitive_modules(tmp_path):
     # Use only the image COPY inputs; no host model or generated ELF is copied.
     # This catches missing probe/manifest dependencies before a Docker build.
-    dockerfile = ROOT / "deployment/w5/Dockerfile"
+    dockerfile = ROOT / "docker/llm-deploy/Dockerfile"
     for line in dockerfile.read_text().splitlines():
         if not line.startswith("COPY "):
             continue

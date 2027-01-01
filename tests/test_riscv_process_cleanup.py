@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scratchv.runtime import riscv_tensor as runtime
+from scratchv.llm.runtime import riscv_tensor as runtime
 
 
 class Process:

@@ -15,7 +15,7 @@ Usage:
 
     # Multiple models via registry:
     python -m scratchv.ci.ci_benchmark \\
-        --model-registry ci_models.json \\
+        --model-registry benchmarks/ci_models.json \\
         --output-dir benchmark_reports/ \\
         --html dashboard.html \\
         --json-out ci_data.json
@@ -602,7 +602,7 @@ def main() -> int:
         help="ONNX model paths to benchmark",
     )
     parser.add_argument(
-        "--model-registry", default="ci_models.json",
+        "--model-registry", default="benchmarks/ci_models.json",
         help="JSON file listing models to benchmark",
     )
     parser.add_argument(

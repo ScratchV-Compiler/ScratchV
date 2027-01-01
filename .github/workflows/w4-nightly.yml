@@ -22,9 +22,6 @@ on:
         type: string
         required: false
         default: full_seed_0
-  schedule:
-    # 04:43 Asia/Shanghai. No expensive job runs without repository opt-in.
-    - cron: '43 20 * * *'
 
 permissions:
   contents: read
@@ -35,9 +32,7 @@ concurrency:
 
 jobs:
   full-numeric:
-    # Even manual dispatch requires the repository variable. The separate
-    # LLM Deploy manual entry remains available for an individual run.
-    if: ${{ vars.W4_NIGHTLY_ENABLED == 'true' && github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || vars.W4_NIGHTLY_ENABLED == 'true') }}
     uses: ./.github/workflows/w4-full-numeric.yml
     with:
       run_full: true
@@ -49,6 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
+      EVENT_NAME: ${{ github.event_name }}
       NIGHTLY_ENABLED: ${{ vars.W4_NIGHTLY_ENABLED }}
       FULL_NUMERIC_RESULT: ${{ needs.full-numeric.result }}
       SELECTED_CASE: ${{ inputs.case || 'full_seed_0' }}
@@ -60,7 +56,8 @@ jobs:
           python3 - <<'PY'
           import json, os
           from pathlib import Path
-          enabled = os.environ.get("NIGHTLY_ENABLED", "").casefold() == "true"
+          enabled = (os.environ.get("EVENT_NAME") == "workflow_dispatch"
+                     or os.environ.get("NIGHTLY_ENABLED", "").casefold() == "true")
           result = os.environ["FULL_NUMERIC_RESULT"]
           passed = enabled and result == "success"
           disabled = not enabled and result == "skipped"

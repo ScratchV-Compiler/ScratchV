@@ -2,7 +2,7 @@
 
 ## 核心使命
 
-LLVM 是 baseline，ScratchV 编译优化**超越 LLVM**。当前差距: 动态指令数 4.2x (18.5亿 vs 77.7亿)。
+LLVM 是 baseline，ScratchV 编译优化**超越 LLVM**。当前差距: 旧数据口径存在冲突（`18.5 亿 vs 32.2 亿` 与 `18.5 亿 vs 77.7 亿`；后者常被读反，见 `docs/reference/ARCHITECTURE.md` 4.2 节与 `docs/reference/ARCHITECTURE_DESIGN.md` 附录 C）；统一重测前不要当作当前结论引用。
 
 ## AI Agent Harness 规则 (每次 session 必须遵守)
 
@@ -29,7 +29,7 @@ Agent 是**单 Agent 多角色**系统。同一时刻只有一个主角色生效
 
 ```
 1. 声明角色 → 2. 确认工具 → 3. 规划方案 → 4. 执行修改
-→ 5. 验证(L1/L2) → 6. 审查(self-review) → 7. 写入memory
+→ 5. 验证(L1/L2) → 6. 审查(self-review) → 7. 写入本地 memory（不入库）
 → 8. 检查安全 → 9. git add + commit + push → 10. 打印review报告
 ```
 
@@ -43,7 +43,7 @@ Agent 是**单 Agent 多角色**系统。同一时刻只有一个主角色生效
 
 ### 记忆底座
 
-所有角色共享 `memory/memory.md`。每条知识只写一次，发现重复必须合并。
+所有角色共享本地 `memory/memory.md`（已加入 `.gitignore`，只保留在本地，不要提交）。每条知识只写一次，发现重复必须合并。
 格式: `[日期] 描述。适用范围/前提/风险。`
 
 ## 关键命令
@@ -68,18 +68,23 @@ python scratchv/ci/dashboard.py --run -o dashboard.html  # 生成对比仪表盘
 ## 项目结构
 
 ```
-scratchv/
-  backend/          LLVM IR 代码生成
-  ci/               CI 基准测试编排器 + 仪表盘生成器
-  standalone/       ONNX→RISC-V编译器、仿真器、分析工具
+scratchv/           第一期编译器核心与共享底座
+  frontend/ ir/ optimizer/ analysis/ verification/ simulator/ standalone/ ci/
+  backend/          原生 RV32 后端与 LLVM IR（不含大模型与比赛内核）
+  llm/              第 1.5 期大模型部署：codegen/（Tensor-C）与 runtime/（QEMU 会话/KV cache）
+  cup/              ScratchV 杯：内核生成、调优与 QEMU 统计
+scratchv_dag/       早期 SelectionDAG 基础设施
 docs/
-  guide/            新手入门 00~04
-  topics/<NN-课题>/  第一期 14 个课题，每课题一个文件夹
-                    （指引 / 设计 / 开发 / 报告 / 计划都收在这里）
+  guide/            入门与比赛环境文档
+  topics/<NN-课题>/  第一期 14 个课题；第二期课题 29–35 建目录后放这里
+  llm-deploy-v1.0/  第 1.5 期大模型部署准备（历史阶段）
+  llm-deploy-v2.0/  第二期大模型部署优化专题（规划中）
+  cnn-deploy-v1.0/  独立 CNN 接入 RV32IMF 计划
   reference/        架构、开发指南、规范等参考文档
-  promo/            招募推广页
-  archive/          归档的旧版文档
+  promo/ archive/   历史推广与归档文档
 ```
+
+阶段边界由 `tests/test_phase_boundaries.py` 检查：`llm/` 只依赖共享核心的 `ir`、`verification`；`cup/` 只依赖标准库；核心代码不导入后两个子包（仅 `compiler.py`、`main.py` 允许函数内延迟导入）。详见 `docs/项目地图.md`。
 
 ## 代码风格
 

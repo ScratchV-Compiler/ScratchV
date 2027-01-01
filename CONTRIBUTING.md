@@ -18,7 +18,8 @@ pytest tests/ -v            # run all tests
 
 - **Python version**: 3.8+ compatible (no `|` union syntax in annotations
   unless guarded by `from __future__ import annotations`; no
-  `dataclass(slots=True)`).
+  `dataclass(slots=True)`). The LLM deployment fixed environment is
+  Ubuntu 24.04 / Python 3.12 (see [Linux reproduction contract](docs/llm-deploy-v1.0/LINUX_REPRODUCTION.md)).
 - **Type hints**: annotate all public functions and methods.
 - **Docstrings**: Google or NumPy style is fine — keep them short but useful.
 - **No `__pycache__`**: they're gitignored; just don't commit them.

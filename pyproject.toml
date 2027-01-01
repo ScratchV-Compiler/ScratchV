@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "scratchv"
 version = "0.3.0"
-description = "A compiler from ONNX models to RISC-V assembly and LLVM IR"
+description = "An educational AI compiler from ONNX/DSL to RISC-V, with Qwen3 deployment via Tensor-C and Zig/LLVM"
 readme = "README.md"
 license = {text = "MIT AND MPL-2.0"}
-keywords = ["compiler", "risc-v", "onnx", "llvm", "machine-learning"]
+keywords = ["compiler", "risc-v", "onnx", "llvm", "machine-learning", "qwen3", "llm-deployment"]
 requires-python = ">=3.8"
 dependencies = [
     "onnx>=1.14",
@@ -61,8 +61,8 @@ topic06 = ["tinyfive", "pytest"]
 topic06-report = ["tinyfive", "pytest", "jinja2", "matplotlib"]
 
 [project.urls]
-Source = "https://github.com/kinsomwang/ScratchV"
-Documentation = "https://github.com/kinsomwang/ScratchV/tree/main/docs/INDEX.md"
+Source = "https://github.com/ScratchV-Compiler/ScratchV"
+Documentation = "https://github.com/ScratchV-Compiler/ScratchV/tree/main/docs/INDEX.md"
 
 [project.scripts]
 scratchv = "scratchv.main:main"
