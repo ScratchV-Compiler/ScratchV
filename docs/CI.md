@@ -15,7 +15,7 @@
 
 ## 哪些改动会运行哪些检查
 
-- 普通代码 PR 运行通用测试和 Linux 文档检查；编译器 benchmark 与 Topic06 只在改动不是纯第 1.5 期专属路径时运行（`phase1` 输出）：只改 `scratchv/llm/**`、`probes/**`、第 1.5 期脚本/测试、`scratchv/cup/**`、`docker/llm-deploy/**` 等路径时会跳过，但仍运行 `test`；第一期核心和共享配置改动保持运行。`phase1` 的 LLM 专属清单直接取 `ci_scopes.json` 的 `llm` 配置，另加 `docs/**` 与 `scratchv/cup/**`，新增 LLM 路径只需改 `ci_scopes.json` 一处。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
+- 普通代码 PR 运行通用测试和 Linux 文档检查；编译器 benchmark 与 Topic06 只在改动不是纯第 1.5 期专属路径时运行（`phase1` 输出）：只改 `scratchv/llm/**`、`probes/**`、第 1.5 期脚本/测试、`scratchv/cup/**`、`docker/llm-deploy/**` 等路径时会跳过，但仍运行 `test`；第一期核心和共享配置改动保持运行。`phase1` 的跳过清单取 `ci_scopes.json` 的 `llm` 与 `w4` 配置，另加 `docs/**` 与 `scratchv/cup/**`；新增 LLM/W4 专属路径只需改 `ci_scopes.json` 一处。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
   - `llm`：`scratchv/llm/**`、`probes/**`、`assets/qwen3-0.6b/**`、部署入口脚本、测试与 `docker/llm-deploy/**`。
   - `w4`：`scratchv/llm/**`、W4/W5 相关探针/脚本/测试；`scratchv/cup/**` 与只在第一期使用的原生后端改动不触发这两套部署检查。
   - 共享核心和共享配置由 `ci_scope.py` 的 `CORE_PATHS` / `SHARED_PATHS` 统一附加，会同时选中两个 scope 并保持 `phase1=true`。共享核心包括 `scratchv/__init__.py`、`ir/**`、`optimizer/**`、`verification/**`、`frontend/**`（含 `__init__.py` 与 DSL 模块）、`analysis/**`、`compiler.py`、`main.py`、`pass_manager.py`、`pass_interface.py`、`assembly_passes.py`，以及 LLM 契约测试会导入的整个 `backend/**`（导入任一子模块会执行 `backend/__init__.py` 的导入链）。

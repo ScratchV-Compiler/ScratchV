@@ -121,8 +121,8 @@ def select_scopes(config: dict[str, list[str]], paths: list[str]) -> dict[str, b
 
 
 def phase1_skip_patterns(config: dict[str, list[str]]) -> tuple[str, ...]:
-    """LLM-only scope entries plus docs and cup paths skip phase-1 benchmarks."""
-    return (*config.get("llm", ()), *PHASE1_EXTRA_SKIP)
+    """LLM/W4-only scope entries plus docs and cup paths skip phase-1 benchmarks."""
+    return (*config.get("llm", ()), *config.get("w4", ()), *PHASE1_EXTRA_SKIP)
 
 
 def select_phase1(paths: list[str], config: dict[str, list[str]]) -> bool:

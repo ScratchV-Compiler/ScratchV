@@ -21,8 +21,6 @@
     "scratchv/llm/**",
     "requirements/**",
     "pyproject.toml",
-    "tests/test_qwen3_small*.py",
-    "tests/test_qwen3_full*.py",
     "tests/test_tensor*.py",
     "tests/test_riscv_tensor*.py",
     "tests/test_optimizer*.py",
@@ -45,7 +43,17 @@
     "tests/test_riscv_nonlinear_policy.py",
     "tests/test_kv*.py",
     "tests/llm-deploy/**",
-    "docker/llm-deploy/**"
+    "docker/llm-deploy/**",
+    "scripts/collect_w3_ci_evidence.py",
+    "scripts/package_w3_repro.py",
+    "scripts/run_w3_preparation.py",
+    "scripts/summarize_w3_ci.py",
+    "scripts/verify_w3_evidence.py",
+    "tests/test_qwen3*.py",
+    "tests/test_w3_*.py",
+    "tests/test_w6_*.py",
+    "tests/test_file_ram_transport.py",
+    "tests/test_phase_boundaries.py"
   ],
   "w4": [
     ".github/workflows/w4-full-numeric.yml",

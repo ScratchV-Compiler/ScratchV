@@ -384,6 +384,12 @@ def test_docs_only_covers_markdown_docs_but_not_unknown_mixed_deleted_or_code_ch
     ("scratchv/backend/llvm_codegen.py", True, True),
     ("tests/test_w4_contract.py", False, True),
     ("tests/test_w5_ci.py", True, True),
+    ("tests/test_w3_full_gate.py", True, True),
+    ("tests/test_w6_ci.py", True, False),
+    ("tests/test_qwen3_medium_model.py", True, False),
+    ("tests/test_file_ram_transport.py", True, False),
+    ("scripts/verify_w3_evidence.py", True, False),
+    ("scripts/summarize_w4_ci.py", False, True),
     ("docs/llm-deploy-v1.0/W5/README.md", False, False),
     ("docs/llm-deploy-v2.0/README.md", False, False),
     ("docs/guide/05-比赛环境依赖清单.md", False, False),
@@ -401,6 +407,13 @@ def test_real_scopes_follow_phase_packages(path, llm, w4):
     (["scripts/run_inference.py"], False),
     (["scripts/export_qwen3_kv_onnx.py"], False),
     (["tests/test_w5_ci.py"], False),
+    (["tests/test_w4_contract.py"], False),
+    (["tests/test_w3_full_gate.py"], False),
+    (["tests/test_w6_ci.py"], False),
+    (["tests/test_qwen3_medium_model.py"], False),
+    (["tests/test_file_ram_transport.py"], False),
+    (["scripts/verify_w3_evidence.py"], False),
+    (["scripts/summarize_w4_ci.py"], False),
     (["scratchv/llm/runtime/riscv_tensor.py", "docs/llm-deploy-v2.0/README.md"], False),
     (["scratchv/llm/runtime/riscv_tensor.py", "scratchv/ir/types.py"], True),
     (["scratchv/ir/types.py"], True),
@@ -423,6 +436,7 @@ def test_phase1_skip_patterns_track_llm_scope_configuration():
     config = scope.read_config(ROOT / "scripts/ci_scopes.json")
     skip = scope.phase1_skip_patterns(config)
     assert set(config["llm"]) <= set(skip)
+    assert set(config["w4"]) <= set(skip)
     assert "docs/**" in skip and "scratchv/cup/**" in skip
 
 
