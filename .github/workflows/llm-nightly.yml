@@ -5,8 +5,24 @@ on:
     - cron: '23 19 * * *'
   workflow_dispatch:
     inputs:
+      run_llm:
+        description: Run W1/W2 deployment checks + full ONNX/frontend
+        type: boolean
+        default: false
+      run_w3:
+        description: Run full W3 preparation and seven-case IR validation
+        type: boolean
+        default: false
+      run_w4:
+        description: Run one full W4 RV64 forward
+        type: boolean
+        default: false
+      run_w6:
+        description: Run W6 performance and numeric checks
+        type: boolean
+        default: false
       w6_mode:
-        description: W6 measurement scope for a manual nightly run
+        description: W6 measurement scope when run_w6 is selected
         type: choice
         default: full
         options:
@@ -20,15 +36,19 @@ concurrency:
 jobs:
   llm:
     name: W1/W2 + ONNX/frontend
+    if: ${{ github.event_name == 'schedule' || inputs.run_llm }}
     uses: ./.github/workflows/llm-deploy.yml
   w3:
     name: W3 nightly
+    if: ${{ (github.event_name == 'schedule' && vars.W3_NIGHTLY_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.run_w3) }}
     uses: ./.github/workflows/w3-nightly.yml
   w4:
     name: W4 nightly
+    if: ${{ (github.event_name == 'schedule' && vars.W4_NIGHTLY_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.run_w4) }}
     uses: ./.github/workflows/w4-nightly.yml
   w6:
     name: W6 performance
+    if: ${{ (github.event_name == 'schedule' && vars.W6_NIGHTLY_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.run_w6) }}
     uses: ./.github/workflows/w6-performance.yml
     with:
       mode: ${{ github.event_name == 'schedule' && 'full' || inputs.w6_mode }}
@@ -42,6 +62,10 @@ jobs:
       W3_ENABLED: ${{ vars.W3_NIGHTLY_ENABLED }}
       W4_ENABLED: ${{ vars.W4_NIGHTLY_ENABLED }}
       W6_ENABLED: ${{ vars.W6_NIGHTLY_ENABLED }}
+      RUN_LLM: ${{ inputs.run_llm }}
+      RUN_W3: ${{ inputs.run_w3 }}
+      RUN_W4: ${{ inputs.run_w4 }}
+      RUN_W6: ${{ inputs.run_w6 }}
       LLM_RESULT: ${{ needs.llm.result }}
       W3_RESULT: ${{ needs.w3.result }}
       W4_RESULT: ${{ needs.w4.result }}
@@ -57,11 +81,16 @@ jobs:
           labels = {"LLM": "LLM (W1/W2)", "W3": "W3", "W4": "W4", "W6": "W6"}
           rows = []
           failures = []
+          def selected(name):
+              return os.environ.get("RUN_" + name, "").casefold() == "true"
+
           for name in ("LLM", "W3", "W4", "W6"):
-              if name == "LLM":
+              if manual:
+                  enabled = selected(name)
+              elif name == "LLM":
                   enabled = True
               else:
-                  enabled = manual or os.environ.get(name + "_ENABLED", "").casefold() == "true"
+                  enabled = os.environ.get(name + "_ENABLED", "").casefold() == "true"
               result = os.environ.get(name + "_RESULT", "missing")
               if not enabled:
                   if result not in {"success", "skipped"}:

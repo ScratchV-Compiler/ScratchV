@@ -183,6 +183,14 @@ def test_single_scheduled_entry_dispatches_w3_w4_w6():
     job = w6['jobs']['w6-validation']
     assert job['uses'] == './.github/workflows/w6-performance.yml'
     assert workflow('w6-performance.yml')['on']['workflow_call']['inputs']['mode']['default'] == 'small'
+    manual = nightly['on']['workflow_dispatch']['inputs']
+    for name in ('run_llm', 'run_w3', 'run_w4', 'run_w6'):
+        assert manual[name]['type'] == 'boolean' and manual[name]['default'] == 'false'
+    assert 'if' in nightly['jobs']['llm']
+    for name in ('w3', 'w4', 'w6'):
+        condition = nightly['jobs'][name]['if']
+        assert 'github.event_name == \'schedule\'' in condition
+        assert f'inputs.run_{name}' in condition
 
 
 def test_linux_reproduction_check_runs_without_a_path_filter():
