@@ -24,14 +24,21 @@ SHARED_PATHS = (".github/workflows/**", "scripts/ci_*", "scripts/summarize_ci.py
 # Shared core modules used by both LLM deployment and W4/W5: always select both
 # deployment scopes (and therefore also the phase-1 benchmark jobs).
 CORE_PATHS = (
+    "scratchv/__init__.py",
     "scratchv/ir/**",
     "scratchv/optimizer/**",
     "scratchv/verification/**",
-    "scratchv/frontend/onnx_parser.py",
+    "scratchv/frontend/**",
+    "scratchv/analysis/**",
     "scratchv/compiler.py",
     "scratchv/main.py",
     "scratchv/pass_manager.py",
-    "scratchv/analysis/ir_verifier.py",
+    "scratchv/pass_interface.py",
+    "scratchv/assembly_passes.py",
+    # Legacy backend package is imported by LLM deployment tests (e.g. the
+    # tensor-return contract checks that legacy selectors reject multi-output
+    # graphs); importing one submodule runs backend/__init__.py and its imports.
+    "scratchv/backend/**",
 )
 # Changes confined to these paths do not need the phase-1 benchmark / Topic 06
 # measurement jobs. LLM-specific patterns come from the llm scope configuration;

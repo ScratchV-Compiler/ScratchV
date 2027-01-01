@@ -18,7 +18,7 @@
 - 普通代码 PR 运行通用测试和 Linux 文档检查；编译器 benchmark 与 Topic06 只在改动不是纯第 1.5 期专属路径时运行（`phase1` 输出）：只改 `scratchv/llm/**`、`probes/**`、第 1.5 期脚本/测试、`scratchv/cup/**`、`docker/llm-deploy/**` 等路径时会跳过，但仍运行 `test`；第一期核心和共享配置改动保持运行。`phase1` 的 LLM 专属清单直接取 `ci_scopes.json` 的 `llm` 配置，另加 `docs/**` 与 `scratchv/cup/**`，新增 LLM 路径只需改 `ci_scopes.json` 一处。`scripts/ci_scopes.json` 按阶段包划定两个专项 scope：
   - `llm`：`scratchv/llm/**`、`probes/**`、`assets/qwen3-0.6b/**`、部署入口脚本、测试与 `docker/llm-deploy/**`。
   - `w4`：`scratchv/llm/**`、W4/W5 相关探针/脚本/测试；`scratchv/cup/**` 与只在第一期使用的原生后端改动不触发这两套部署检查。
-  - 共享核心（`scratchv/ir/**`、`scratchv/optimizer/**`、`scratchv/verification/**`、`frontend/onnx_parser.py`、`compiler.py`、`main.py`、`pass_manager.py`、`analysis/ir_verifier.py`）和共享配置（`.github/workflows/**`、`scripts/ci_*`、`scripts/summarize_ci.py`、`tests/test_ci_*`）由 `ci_scope.py` 统一附加，会同时选中两个 scope 并保持 `phase1=true`。
+  - 共享核心和共享配置由 `ci_scope.py` 的 `CORE_PATHS` / `SHARED_PATHS` 统一附加，会同时选中两个 scope 并保持 `phase1=true`。共享核心包括 `scratchv/__init__.py`、`ir/**`、`optimizer/**`、`verification/**`、`frontend/**`（含 `__init__.py` 与 DSL 模块）、`analysis/**`、`compiler.py`、`main.py`、`pass_manager.py`、`pass_interface.py`、`assembly_passes.py`，以及 LLM 契约测试会导入的整个 `backend/**`（导入任一子模块会执行 `backend/__init__.py` 的导入链）。
 - 只有 PR 中的**全部改动**都是 Markdown 文档（`docs/**/*.md`、`README.md`、`CONTRIBUTING.md`、`CLAUDE.md`），且没有选中部署专项时，才走 docs-only：只检查公开命令、Bash 语法和文档链接。
 - 改动非 Markdown 文件、混合代码与文档，或从名单外路径移入文档，仍使用完整的常规 PR 检查。主干推送也执行常规测试和 benchmark。路径判断使用 PR 的 merge-base diff，同时检查改名前后的路径。
 - `CI acceptance` 核对所选任务成功，未选择的任务显示 `NOT RUN`。无法取得范围、必要任务缺失、失败、意外跳过或取消都会使验收失败。新 PR 提交会取消该 PR 的旧运行。
