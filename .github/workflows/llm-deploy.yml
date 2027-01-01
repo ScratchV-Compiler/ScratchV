@@ -67,7 +67,7 @@ on:
         description: W6 measurement scope when requested
         type: choice
         required: false
-        default: small
+        default: full
         options:
           - small
           - full

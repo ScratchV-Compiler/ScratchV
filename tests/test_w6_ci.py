@@ -63,6 +63,7 @@ def test_small_reports_both_shapes_and_keeps_full_checks_unrun(tmp_path):
     write(tmp_path, "matmul/result.json", result)
     report, ok = gate.summarize(tmp_path, "abc", "small")
     assert ok and report.count("NOT RUN") == 3
+    assert "NOT FULL W6" in report
     assert "dense | PASS" in report and "attention_scores | PASS" in report
     for r in result["runs"]:
         if r["variant"] == gate.MATMUL["attention_scores"]:

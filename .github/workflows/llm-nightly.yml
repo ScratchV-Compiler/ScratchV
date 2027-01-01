@@ -49,30 +49,38 @@ jobs:
     steps:
       - name: Summarize nightly suites
         run: |
-          set -euo pipefail
-          {
-            printf '## LLM nightly validation\n\n'
-            printf 'Commit: `%s`\n\n' "$GITHUB_SHA"
-            printf '| Suite | Enabled | Result |\n| --- | --- | --- |\n'
-            printf '| LLM (W1/W2) | yes | %s |\n' "$LLM_RESULT"
-            printf '| W3 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W3_ENABLED,,}" = true ] && echo yes || echo no)" "$W3_RESULT"
-            printf '| W4 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W4_ENABLED,,}" = true ] && echo yes || echo no)" "$W4_RESULT"
-            printf '| W6 | %s | %s |\n' "$([ "$EVENT_NAME" = workflow_dispatch ] || [ "${W6_ENABLED,,}" = true ] && echo yes || echo no)" "$W6_RESULT"
-          } >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY'
           import os
+          import sys
+
+          manual = os.environ.get("EVENT_NAME") == "workflow_dispatch"
+          labels = {"LLM": "LLM (W1/W2)", "W3": "W3", "W4": "W4", "W6": "W6"}
+          rows = []
           failures = []
           for name in ("LLM", "W3", "W4", "W6"):
               if name == "LLM":
                   enabled = True
               else:
-                  enabled = (os.environ.get("EVENT_NAME") == "workflow_dispatch"
-                             or os.environ.get(name + "_ENABLED", "").casefold() == "true")
-              result = os.environ[name + "_RESULT"]
-              if enabled and result != "success":
-                  failures.append(f"{name} expected success, got {result}")
-              if not enabled and result not in {"success", "skipped"}:
-                  failures.append(f"{name} disabled but got {result}")
+                  enabled = manual or os.environ.get(name + "_ENABLED", "").casefold() == "true"
+              result = os.environ.get(name + "_RESULT", "missing")
+              if not enabled:
+                  if result not in {"success", "skipped"}:
+                      failures.append(f"{name} disabled but got {result}")
+                  display = "DISABLED"
+              else:
+                  if result != "success":
+                      failures.append(f"{name} expected success, got {result}")
+                  display = result
+              rows.append((labels[name], "yes" if enabled else "no", display))
+          lines = [
+              "## LLM nightly validation", "",
+              f"Commit: `{os.environ.get('GITHUB_SHA', '')}`", "",
+              "| Suite | Enabled | Result |", "| --- | --- | --- |",
+              *(f"| {a} | {b} | {c} |" for a, b, c in rows), "",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\n".join(lines))
           if failures:
-              raise SystemExit("; ".join(failures))
+              print("; ".join(failures), file=sys.stderr)
+              raise SystemExit(1)
           PY

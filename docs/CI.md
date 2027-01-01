@@ -37,7 +37,7 @@
 | [w3-nightly.yml](../.github/workflows/w3-nightly.yml) | 组合 W3 两个任务，要求都成功；由 `llm-nightly.yml` 或手动调用 |
 | [w4-full-numeric.yml](../.github/workflows/w4-full-numeric.yml) | `LLM full validation (W4/W5)`：默认运行小图，可显式选择 W4 单次完整前向或 W5 容器三例生成 |
 | [w4-nightly.yml](../.github/workflows/w4-nightly.yml) | 手动 dispatch 直接运行 W4 完整前向；定时/被调用仍要求 `W4_NIGHTLY_ENABLED=true` |
-| [w6-performance.yml](../.github/workflows/w6-performance.yml) | W6 性能与数值检查；可由 `llm-deploy.yml` 手动选择、`llm-nightly.yml` 或手动调用 |
+| [w6-performance.yml](../.github/workflows/w6-performance.yml) | W6 性能与数值检查；可由 `llm-deploy.yml` 手动选择（默认 `full`）、`llm-nightly.yml` 或手动调用；small 模式会明确标注 `NOT FULL W6` |
 | [ai-code-review.yml](../.github/workflows/ai-code-review.yml) | 获取 PR 文件、分批审查、汇总审查覆盖情况 |
 
 > 定时入口统一在 `llm-nightly.yml`；`w3-nightly.yml`、`w4-nightly.yml`、`w6-performance.yml` 自身不再带 cron，只保留手动/`workflow_call` 入口。各套是否执行仍由仓库变量 `W3_NIGHTLY_ENABLED`、`W4_NIGHTLY_ENABLED`、`W6_NIGHTLY_ENABLED` 控制。
