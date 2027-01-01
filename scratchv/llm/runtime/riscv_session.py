@@ -272,7 +272,7 @@ def build_session(prefill, decode, cache_layout, build_dir, toolchain, *, cores=
 
 
 def _default_cache_path():
-    return str(Path(__file__).resolve().parents[2]/'output'/'.riscv-zig-cache')
+    return str(Path(__file__).resolve().parents[3]/'output'/'.riscv-zig-cache')
 
 
 class QemuSession:

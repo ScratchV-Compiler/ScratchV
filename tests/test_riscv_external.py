@@ -63,7 +63,7 @@ def test_external_build_respects_zig_cache_environment(
         build_external(model, tmp_path / "weights", tmp_path / "build",
                        RiscVToolchain(("zig", "cc"), "unused-qemu"))
     expected = (tmp_path / selected if selected else
-                Path(runtime.__file__).resolve().parents[2] / "output" / ".riscv-zig-cache")
+                Path(__file__).resolve().parents[1] / "output" / ".riscv-zig-cache")
     assert len(received) == 1
     assert received[0]["ZIG_GLOBAL_CACHE_DIR"] == str(expected.resolve())
     assert received[0]["ZIG_LOCAL_CACHE_DIR"] == str(tmp_path / "build" / ".zig-cache")

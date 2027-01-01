@@ -16,6 +16,10 @@ from probes.w1_qwen3_export import run as probe
 from scripts import export_qwen3_onnx as exporter
 
 
+def test_exporter_defaults_resolve_from_repository_root():
+    assert exporter.ROOT == Path(__file__).resolve().parents[1]
+
+
 @pytest.fixture
 def artifact(tmp_path, monkeypatch):
     monkeypatch.setattr(probe, "SEQ", 3)

@@ -322,7 +322,7 @@ def _resolve_executable(value: str | os.PathLike[str]) -> str:
 
 
 def _workspace_tool(name: str) -> str | None:
-    tools = Path(__file__).resolve().parents[2] / "output" / "tools"
+    tools = Path(__file__).resolve().parents[3] / "output" / "tools"
     suffix = ".exe" if os.name == "nt" else ""
     if tools.is_dir():
         for candidate in sorted(tools.rglob(name + suffix)):
@@ -624,7 +624,7 @@ def build_riscv_tensor(
     started = time.perf_counter()
     environment = os.environ.copy()
     if toolchain.is_zig:
-        shared_cache = Path(__file__).resolve().parents[2] / "output" / ".riscv-zig-cache"
+        shared_cache = Path(__file__).resolve().parents[3] / "output" / ".riscv-zig-cache"
         environment["ZIG_GLOBAL_CACHE_DIR"] = str(
             Path(os.environ.get("SCRATCHV_ZIG_CACHE", os.environ.get("ZIG_GLOBAL_CACHE_DIR", shared_cache))).resolve()
         )
