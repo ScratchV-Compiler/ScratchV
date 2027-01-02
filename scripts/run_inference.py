@@ -30,12 +30,21 @@ from probes.w4_qwen3_full.fma_conformance import run_probe as run_fma_probe
 from scratchv.llm.codegen.tensor_c_codegen import TensorCCodegen
 from scratchv.llm.runtime.generation import GenerationCancelledError, generate
 from scratchv.llm.runtime.llm_inputs import last_valid_logits, greedy_token
-from scratchv.llm.runtime.qemu_generation import QemuForward
+from scratchv.llm.runtime.qemu_generation import RuntimeForward as QemuForward
 from scratchv.llm.runtime.qwen3_tokenizer import Qwen3Tokenizer
-from scratchv.llm.runtime.riscv_external import build_external, sha256_file
+from scratchv.llm.runtime.riscv_external import sha256_file
 from scratchv.llm.runtime.riscv_harts import UNSET, read_cores, resolve_cores, select_cores
 from scratchv.llm.runtime.riscv_tensor import discover_toolchain
-from scratchv.llm.runtime.weight_bundle import write_weight_bundle
+from scratchv.llm.builder.package import build_external_package as _build_external_package
+
+
+def build_external(artifact, bundle_dir, build_dir, toolchain, **kwargs):
+    """Compatibility signature backed by the new model-package builder."""
+    root = Path(build_dir).resolve().parent
+    if Path(bundle_dir).resolve() != root / "weights" or Path(build_dir).resolve() != root / "build":
+        raise ValueError("build_external expects a package root containing weights/ and build/")
+    return _build_external_package(artifact, root, toolchain, **kwargs).executable
+
 
 
 def parse_args(argv=None):
@@ -160,7 +169,6 @@ def prepare_executable(args, out, cores=UNSET, *, harts=UNSET):
         lm_head_policy=args.lm_head_policy,
         matmul_rhs_layout=args.matmul_rhs_layout, qemu_workspace_layout="none",
     ).generate()
-    write_weight_bundle(artifact.external_weights, artifact.external_initializers, out / "weights")
     exe = build_external(artifact, out / "weights", out / "build",
                          discover_toolchain(args.cc, args.qemu), timeout=args.build_timeout, cores=cores)
     audit = {"passed": False, "layer_count": None}
@@ -251,7 +259,8 @@ def cached_main(args):
     from scratchv.llm.runtime.kv_cache import KVCacheLayout, cached_logits
     from scratchv.llm.runtime.llm_inputs import prepare_inputs
     from scratchv.llm.runtime.riscv_session import (
-        build_session, QemuSession, save_session_executable, load_session_executable)
+        build_session, save_session_executable, load_session_executable)
+    from scratchv.llm.runtime.api import Runtime
     out = args.output_dir.resolve()
     out.mkdir(parents=True, exist_ok=False)
     requested = args.cores if args.cores == "auto" else int(args.cores)
@@ -359,7 +368,8 @@ def cached_main(args):
                       oracle_session(args.verify_onnx) if args.verify_onnx else None)
             report["timings"]["oracle_prepare_s"] = time.perf_counter() - begin
             deadline = time.monotonic() + args.total_timeout
-            session = QemuSession(exe, out / "session", timeout=args.timeout, deadline=deadline)
+            session_runtime = Runtime.from_executable(exe, backend="qemu", qemu=exe.toolchain.qemu)
+            session = session_runtime.open_session(out / "session", timeout=args.timeout, deadline=deadline)
 
             class CheckedSession:
                 def __init__(self, case, timings):

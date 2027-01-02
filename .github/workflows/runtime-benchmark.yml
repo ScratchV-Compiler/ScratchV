@@ -1,0 +1,68 @@
+name: Runtime benchmark
+
+on:
+  schedule:
+    # Weekly benchmark, off the hour; requires the repository opt-in variable.
+    - cron: '17 19 * * 0'
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: Number of cold/hit/suffix measurement repeats (1-5)
+        type: string
+        required: false
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runtime-benchmark:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.RUNTIME_BENCHMARK_ENABLED == 'true' }}
+    name: Runtime interface benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SCRATCHV_REQUIRE_RUNTIME_QEMU: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      REPEATS: ${{ github.event_name == 'workflow_dispatch' && inputs.repeats || '1' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install RISC-V tools
+        run: |
+          set -euo pipefail
+          if ! command -v clang >/dev/null || ! command -v ld.lld >/dev/null \
+             || ! command -v qemu-system-riscv64 >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y clang lld qemu-system-misc
+          fi
+          qemu-system-riscv64 --version | head -1
+      - name: Install benchmark dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e . numpy==2.2.6 ziglang==0.14.1
+          python -m pip check
+      - name: Run runtime interface benchmark
+        run: |
+          set -euo pipefail
+          python -B -u probes/w6_performance/runtime_interface.py \
+            --output-dir output/runtime-benchmark --repeats "$REPEATS"
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/runtime-benchmark/report.json
+          if-no-files-found: warn
+          retention-days: 14

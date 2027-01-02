@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 import os
 from pathlib import Path
 import shutil
+import sys
 
 from .dispatch import TargetCapabilities
 
@@ -63,8 +64,9 @@ class QemuBackend(ExecutionBackend):
 
     name = "qemu"
 
-    def __init__(self, qemu=None):
+    def __init__(self, qemu=None, shared_io="auto"):
         self.qemu = str(qemu) if qemu is not None else None
+        self.shared_io = shared_io
 
     def capabilities(self) -> TargetCapabilities:
         return TargetCapabilities(
@@ -103,8 +105,12 @@ class QemuBackend(ExecutionBackend):
                 executable,
                 toolchain=replace(executable.toolchain, qemu=self.qemu),
             )
+        if self.shared_io == "auto":
+            shared = sys.platform.startswith("linux") and hasattr(os, "memfd_create")
+        else:
+            shared = bool(self.shared_io)
         return QemuSession(executable, run_dir, timeout=timeout, cancelled=cancelled,
-                           deadline=deadline, restore=restore)
+                           deadline=deadline, restore=restore, shared_io=shared)
 
 
 class K1Backend(ExecutionBackend):

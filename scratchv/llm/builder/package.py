@@ -28,7 +28,11 @@ def build_external_package(artifact, package_dir, toolchain, *, timeout=600.0,
                            cores=UNSET, harts=UNSET) -> BuiltModelPackage:
     """Build a self-contained external-forward model package."""
     root = Path(package_dir).resolve()
-    root.mkdir(parents=True, exist_ok=False)
+    if root.exists():
+        if not root.is_dir() or any(root.iterdir()):
+            raise FileExistsError(f"Model package directory is not empty: {root}")
+    else:
+        root.mkdir(parents=True)
     write_weight_bundle(artifact.external_weights, artifact.external_initializers, root / "weights")
     executable = build_external(
         artifact, root / "weights", root / "build", toolchain,
@@ -46,7 +50,11 @@ def build_session_package(prefill, decode, cache_layout, package_dir, toolchain,
                           cores=1, timeout=600) -> BuiltModelPackage:
     """Build a self-contained KV-session model package."""
     root = Path(package_dir).resolve()
-    root.mkdir(parents=True, exist_ok=False)
+    if root.exists():
+        if not root.is_dir() or any(root.iterdir()):
+            raise FileExistsError(f"Model package directory is not empty: {root}")
+    else:
+        root.mkdir(parents=True)
     executable = build_session(
         prefill, decode, cache_layout, root / "build", toolchain,
         cores=cores, timeout=timeout,

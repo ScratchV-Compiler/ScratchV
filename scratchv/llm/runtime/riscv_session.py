@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import mmap
 import os
 from pathlib import Path
 import secrets
@@ -67,13 +68,21 @@ def _guest_source(prefill, decode, manifest, mappings, layout, cache, identity):
 
 
 def build_session(prefill, decode, cache_layout, build_dir, toolchain, *, cores=1, timeout=600):
-    """Compatibility wrapper; build-stage implementation lives in llm.build.session."""
+    """Compatibility wrapper; build-stage implementation lives in llm.builder.session."""
     from scratchv.llm.builder.session import build_session as _build_session
-    return _build_session(
+    executable = _build_session(
         prefill, decode, cache_layout, build_dir, toolchain, cores=cores, timeout=timeout,
         _run_process=_run_process, _toolchain_versions=toolchain_versions,
         _guest_source=_guest_source, _validate_elf=validate_external_elf,
     )
+    try:
+        from .contract import make_session_manifest, write_manifest
+        write_manifest(executable.elf_path.parent,
+                       make_session_manifest(prefill, decode, cache_layout, executable.manifest,
+                                             executable.layout, executable.evidence, executable.cores))
+    except BaseException:
+        pass
+    return executable
 
 
 def _default_cache_path():
@@ -88,7 +97,7 @@ class QemuSession:
     faults the session; no command is automatically replayed.
     """
     def __init__(self, executable, run_dir, *, timeout=3600.0, cancelled=None, deadline=None,
-                 restore=None):
+                 restore=None, shared_io=False):
         for name, value in (('timeout',timeout),('deadline',deadline)):
             if value is None and name=='deadline':
                 continue
@@ -99,6 +108,11 @@ class QemuSession:
         if cancelled is not None and not callable(cancelled):
             raise TypeError('cancelled must be callable')
         self.executable, self.timeout, self.cancelled, self.deadline = executable,float(timeout),cancelled,deadline
+        if shared_io and not (os.name == "posix" and hasattr(os, "memfd_create")):
+            raise ValueError("shared-memory I/O requires Linux memfd support")
+        self.shared_io = bool(shared_io)
+        self._ram_fd = None
+        self._ram_map = None
         self.prefill_length = _prefill_length(executable)
         self._initial_valid_length = 0
         self._restore_kv_bytes = None
@@ -129,7 +143,8 @@ class QemuSession:
                        'cores':executable.cores,'identity':executable.evidence['identity'],
                        'cache_layout':executable.cache_layout.to_dict(),
                        'prefill_length':self.prefill_length,
-                       'memory':executable.layout,'requests':[],'weight_transport':{}}
+                       'memory':executable.layout,'requests':[],'weight_transport':{},
+                       'io_transport':'shared-memory' if self.shared_io else 'qmp'}
         self.runs = self.report['requests']
 
     def _remaining(self):
@@ -183,17 +198,31 @@ class QemuSession:
                 reservation.bind(('127.0.0.1',0))
                 qmp_port = reservation.getsockname()[1]
             (self.run_dir/'boot.bin').write_bytes(struct.pack('<QII',self.session_id,self._initial_valid_length,0))
-            if self._restore_kv_bytes is not None:
-                (self.run_dir/'restore-kv.bin').write_bytes(self._restore_kv_bytes)
             layout = exe.layout
-            command = [exe.toolchain.qemu,'-machine','virt','-cpu','rv64','-accel',
+            restore_preloaded = False
+            if self.shared_io:
+                self._ram_fd = os.memfd_create('scratchv-kv-ram', os.MFD_CLOEXEC)
+                os.ftruncate(self._ram_fd, layout['ram_bytes'])
+                self._ram_map = mmap.mmap(self._ram_fd, layout['ram_bytes'], access=mmap.ACCESS_WRITE)
+                if self._restore_kv_bytes is not None:
+                    offset = layout['cache_bases'][0] - layout['ram_base']
+                    self._ram_map[offset:offset + len(self._restore_kv_bytes)] = self._restore_kv_bytes
+                    restore_preloaded = True
+            elif self._restore_kv_bytes is not None:
+                (self.run_dir/'restore-kv.bin').write_bytes(self._restore_kv_bytes)
+            machine = 'virt,memory-backend=svram' if self.shared_io else 'virt'
+            command = [exe.toolchain.qemu,'-machine',machine,'-cpu','rv64','-accel',
                 'tcg' if exe.cores==1 else 'tcg,thread=multi','-smp',str(exe.cores),'-m',str(layout['memory_mib']),
                 '-bios','none','-display','none','-monitor','none','-no-reboot',
                 '-serial',f'tcp:127.0.0.1:{serial_port},nodelay=on',
                 '-qmp',f'tcp:127.0.0.1:{qmp_port},server=on,wait=off,nodelay=on',
                 '-kernel',str(exe.elf_path),'-device',
                 f'loader,file=boot.bin,addr=0x{layout["prefill_input_base"]:x},force-raw=on']
-            if self._restore_kv_bytes is not None:
+            if self.shared_io:
+                command += ['-object',
+                    f'memory-backend-file,id=svram,size={layout["ram_bytes"]},'
+                    f'mem-path=/proc/self/fd/{self._ram_fd},readonly=off,rom=off,share=on']
+            if self._restore_kv_bytes is not None and not restore_preloaded:
                 command += ['-device',
                     f'loader,file=restore-kv.bin,addr=0x{layout["cache_bases"][0]:x},force-raw=on']
             stage_start = time.perf_counter()
@@ -212,6 +241,8 @@ class QemuSession:
             options = {'creationflags':_creation_flags()}
             if os.name!='nt':
                 options['start_new_session'] = True
+            if self.shared_io:
+                options['pass_fds'] = (self._ram_fd,)
             self.process = subprocess.Popen(command,cwd=self.run_dir,stdout=self.stdout,stderr=self.stderr,**options)
             self.job = _windows_job(self.process)
             self.report.update(command=command,qemu_pid=self.process.pid)
@@ -253,7 +284,17 @@ class QemuSession:
         self.report['error'] = f'{type(exc).__name__}: {exc}'
         self._dispose()
 
+    def _read_shared(self, address, size):
+        if self._ram_map is None:
+            raise RuntimeError('Shared RAM transport is not initialized')
+        offset = address - self.executable.layout['ram_base']
+        if offset < 0 or offset + size > len(self._ram_map):
+            raise ValueError('Shared RAM read is outside guest RAM')
+        return bytes(self._ram_map[offset:offset + size])
+
     def _dump(self, address, size, name):
+        if self._ram_map is not None:
+            return self._read_shared(address, size)
         path = self.run_dir/name
         reply = self.qmp.command('human-monitor-command',{'command-line':f'pmemsave 0x{address:x} {size} {name}'})
         if reply.strip():
@@ -294,12 +335,15 @@ class QemuSession:
             output = None
             if size:
                 transfer = time.perf_counter()
-                self.qmp.command('stop')
+                if self._ram_map is None:
+                    self.qmp.command('stop')
                 data = self._dump(self.executable.layout['logits_base'],size,f'logits-{self.request_id:04d}.bin')
                 output = np.frombuffer(data,dtype='<f4').reshape(1,1,-1).copy()
                 cached_logits(output,self.executable.cache_layout.vocab_size)
-                self.qmp.command('cont')
+                if self._ram_map is None:
+                    self.qmp.command('cont')
                 row['output_transfer_s'] = time.perf_counter()-transfer
+                row['io_transport'] = 'shared-memory' if self._ram_map is not None else 'qmp'
             self._remaining()
             self.valid_length = expected_length
             if kind in (protocol.RESET,protocol.PREFILL):
@@ -354,7 +398,8 @@ class QemuSession:
             self._operation_deadline = time.monotonic()+self.timeout
             self._remaining()
             self.qmp.deadline = self._operation_deadline
-            self.qmp.command('stop')
+            if self._ram_map is None:
+                self.qmp.command('stop')
             results = []
             size = cache.bank_bytes//(2*cache.layers)
             for i in indices:
@@ -364,7 +409,8 @@ class QemuSession:
                 if not np.isfinite(a).all():
                     raise ValueError('Nonfinite debug cache')
                 results.append(a)
-            self.qmp.command('cont')
+            if self._ram_map is None:
+                self.qmp.command('cont')
             return tuple(results)
         except BaseException as exc:
             self._fault(exc)
@@ -385,13 +431,15 @@ class QemuSession:
             self._operation_deadline = time.monotonic()+self.timeout
             self._remaining()
             self.qmp.deadline = self._operation_deadline
-            self.qmp.command('stop')
+            if self._ram_map is None:
+                self.qmp.command('stop')
             data = self._dump(self.executable.layout['cache_bases'][self.bank], cache.bank_bytes,
                               f'kv-snapshot-{self.request_id:04d}.bin')
             array = np.frombuffer(data, dtype='<f4')
             if not np.isfinite(array).all():
                 raise ValueError('Nonfinite KV snapshot')
-            self.qmp.command('cont')
+            if self._ram_map is None:
+                self.qmp.command('cont')
             return data
         except BaseException as exc:
             self._fault(exc)
@@ -418,6 +466,12 @@ class QemuSession:
         if self.process is not None:
             cleanup('process group termination',lambda:_stop_process_tree(self.process,self.job))
             cleanup('process reap',lambda:self.process.wait(timeout=10))
+        if self._ram_map is not None:
+            cleanup('shared RAM unmap',self._ram_map.close)
+            self._ram_map = None
+        if self._ram_fd is not None:
+            cleanup('shared RAM fd close',lambda:os.close(self._ram_fd))
+            self._ram_fd = None
         if self.monitor is not None:
             cleanup('RSS monitor',self.monitor.close)
             self.report.update(self.monitor.report())

@@ -6,6 +6,8 @@ It never parses ONNX, builds C, invokes a compiler, or imports codegen.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
+import json
 from pathlib import Path
 import time
 
@@ -124,6 +126,63 @@ class Runtime:
             qemu_path = str(qemu or "qemu-system-riscv64")
         dispatch = select_variant(package.manifest, backend_object.capabilities())
         executable = _load_executable(package, qemu_path)
+        if isinstance(metrics, RuntimeMetrics):
+            metrics_object = metrics
+        else:
+            metrics_object = RuntimeMetrics(
+                enabled=bool(metrics),
+                metadata=_metrics_metadata(package, executable, backend_object.name),
+            )
+        return cls(package, executable, backend_object, dispatch, metrics_object)
+
+    @classmethod
+    def from_executable(cls, executable, *, backend: str = "qemu", qemu=None,
+                        metrics=True, **backend_options) -> "Runtime":
+        """Wrap a legacy executable object in the Runtime API.
+
+        This keeps legacy executable.json/reuse callers on the same backend and
+        reporting path while new builds use self-contained model packages.
+        """
+        kind = "kv_session" if getattr(executable, "cache_layout", None) is not None else "external_forward"
+        evidence = dict(getattr(executable, "evidence", {}) or {})
+        weight_manifest = dict(getattr(executable, "manifest", {}) or {})
+        layout = dict(getattr(executable, "layout", {}) or {})
+        build_id = evidence.get("sha256") or evidence.get("identity")
+        if not isinstance(build_id, str) or len(build_id) != 64:
+            build_id = hashlib.sha256(
+                json.dumps({"elf": str(getattr(executable, "elf_path", "")),
+                            "weights": weight_manifest.get("sha256", "")}, sort_keys=True).encode()
+            ).hexdigest()
+        model_hash = evidence.get("identity") or build_id
+        cache = getattr(executable, "cache_layout", None)
+        cache_dict = cache.to_dict() if cache is not None else None
+        prefill_buckets = [int(getattr(executable, "prefill_length", 256))] if cache is not None else []
+        entrypoints = ({"prefill": "legacy_prefill", "decode": "legacy_decode"}
+                       if kind == "kv_session" else {"forward": "legacy_forward"})
+        manifest = {
+            "schema_version": 1, "abi_version": 1, "package_kind": kind,
+            "model_id": "legacy-executable", "model_hash": model_hash, "build_id": build_id,
+            "target_isa": "rv64gc", "backend_requirements": {"backends": ["qemu"]},
+            "entrypoints": entrypoints, "inputs": [] if kind == "external_forward" else {"prefill": [], "decode": []},
+            "outputs": [] if kind == "external_forward" else {"prefill": [], "decode": []},
+            "weights": {"dir": "weights", "manifest": "weights/manifest.json",
+                        "sha256": weight_manifest.get("sha256", "0" * 64),
+                        "total_bytes": int(weight_manifest.get("total_bytes", 0)), "tensor_count": 0},
+            "kv_cache": cache_dict,
+            "quantization": {"weights": "fp32", "activations": "fp32", "kv": "fp32"},
+            "prefill_buckets": prefill_buckets,
+            "kernel_variants": [{
+                "name": "scalar-fp32", "isa": "rv64gc", "quantization": "fp32",
+                "abi_version": 1, "priority": 0, "entrypoints": entrypoints,
+            }],
+            "elf": "model.elf", "memory_layout": layout, "execution": evidence,
+        }
+        package = ModelPackage(Path(getattr(executable, "elf_path", ".")).parent, manifest)
+        backend_object = create_backend(backend, **backend_options)
+        if isinstance(backend_object, QemuBackend):
+            qemu_path = resolve_qemu(qemu or getattr(getattr(executable, "toolchain", None), "qemu", None))
+            backend_object.qemu = qemu_path
+        dispatch = select_variant(manifest, backend_object.capabilities())
         if isinstance(metrics, RuntimeMetrics):
             metrics_object = metrics
         else:
@@ -323,7 +382,10 @@ class RuntimeSession:
 
     def start(self):
         if not self._started:
-            self._call("session.start", self.session.start)
+            if hasattr(self.session, "start"):
+                self._call("session.start", self.session.start)
+            else:
+                self._call("session.enter", self.session.__enter__)
             self._started = True
         return self
 

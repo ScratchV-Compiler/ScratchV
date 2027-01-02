@@ -339,6 +339,9 @@ def test_session_package_roundtrip_and_runtime_load(tmp_path, monkeypatch):
     assert runtime.package_kind == "kv_session"
     assert runtime.executable.cache_layout.capacity == 256
     assert runtime.dispatch_report["selected"]["name"] == "scalar-fp32"
+    wrapped = Runtime.from_executable(runtime.executable, backend="qemu", qemu="mock-qemu")
+    assert wrapped.package_kind == "kv_session"
+    assert wrapped.dispatch_report["selected"]["name"] == "scalar-fp32"
 
 
 @pytest.fixture
@@ -627,3 +630,31 @@ class FakeKvBackend(ExecutionBackend):
             session.fail_start = True
         self.sessions.append(session)
         return session
+
+
+def test_runtime_forward_adapter_delegates_through_runtime(tmp_path, monkeypatch):
+    from scratchv.llm.runtime import qemu_generation
+    from scratchv.llm.runtime.api import Runtime
+    from scratchv.llm.runtime.llm_inputs import prepare_inputs
+
+    executable = type("Executable", (), {
+        "toolchain": RiscVToolchain(("unused",), "mock-qemu"),
+        "evidence": {"qemu_workspace_layout": "none"},
+        "inputs": (TensorSpec("input_ids", "i64", (1, 256)),
+                   TensorSpec("attention_mask", "f32", (1, 1, 256, 256))),
+        "output": TensorSpec("logits", "f32", (1, 256, 8)),
+    })()
+    calls = []
+
+    class FakeRuntime:
+        def forward(self, feed, step_dir, *, timeout, cancelled=None, **options):
+            calls.append((feed, Path(step_dir), timeout, cancelled))
+            return np.zeros((1, 256, 8), np.float32), {"passed": True, "fake": True}
+
+    monkeypatch.setattr(Runtime, "from_executable", lambda *a, **kw: FakeRuntime())
+    adapter = qemu_generation.RuntimeForward(executable, tmp_path / "steps", timeout=12)
+    prepared = prepare_inputs([1], pad_token_id=0, vocab_size=8)
+    output = adapter(prepared)
+    assert tuple(output.shape) == (1, 256, 8)
+    assert len(calls) == 1 and calls[0][1].name == "step-0000"
+    assert adapter.runs[0]["fake"] is True and adapter.runs[0]["step"] == 0

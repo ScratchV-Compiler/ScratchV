@@ -21,7 +21,8 @@ def test_only_ci_and_privileged_ai_review_automatically_handle_prs():
         events = set(data['on'])
         if events & {'pull_request', 'pull_request_target'}:
             triggers[path.name] = events & {'pull_request', 'pull_request_target'}
-    assert triggers == {'ci.yml': {'pull_request'}, 'ai-code-review.yml': {'pull_request_target'}}
+    assert triggers == {'ci.yml': {'pull_request'}, 'ai-code-review.yml': {'pull_request_target'},
+                       'runtime-integration.yml': {'pull_request'}}
     assert workflow('ci.yml')['permissions'] == {'contents': 'read'}
     assert workflow('ci.yml')['on']['push']['branches'] == ['main']
     assert workflow('ai-code-review.yml')['permissions']['pull-requests'] == 'write'
@@ -163,6 +164,36 @@ def test_full_validation_summary(event, requested, changes, statuses, tmp_path):
         actual = results.get(stage.lower() + "-validation", {}).get("result", "missing")
         assert f"| {actual} | **{expected}** |" in row
         assert row.endswith("— |") == (actual in ("skipped", "missing"))
+
+
+def test_runtime_integration_is_separate_ci_and_runs_real_qemu_small_model():
+    data = workflow('runtime-integration.yml')
+    assert data['permissions'] == {'contents': 'read'}
+    assert set(data['on']) == {'pull_request', 'push', 'workflow_dispatch'}
+    assert 'paths' in data['on']['pull_request']
+    paths = set(data['on']['pull_request']['paths'])
+    assert 'scratchv/llm/runtime/**' in paths and 'scratchv/llm/builder/**' in paths
+    assert 'tests/llm-deploy/runtime/**' in paths
+    job = data['jobs']['runtime-integration']
+    assert job['env']['SCRATCHV_REQUIRE_RUNTIME_QEMU'] == '1'
+    commands = '\n'.join(step.get('run', '') for step in job['steps'])
+    assert 'qemu-system-misc' in commands and 'qemu-system-riscv64' in commands
+    assert '--confcutdir=tests/llm-deploy/runtime' in commands
+    assert 'tests/llm-deploy/runtime' in commands
+    deploy = workflow('llm-deploy.yml')['jobs']['llm-deploy']['steps']
+    pinned = next(step for step in deploy if step.get('name') == 'Tensor compiler and runtime regressions')
+    assert 'tests/test_runtime_interface.py' in pinned['run']
+
+
+def test_runtime_benchmark_is_manual_or_opt_in_and_not_a_pr_gate():
+    data = workflow('runtime-benchmark.yml')
+    assert 'pull_request' not in data['on']
+    assert 'schedule' in data['on'] and 'workflow_dispatch' in data['on']
+    job = data['jobs']['runtime-benchmark']
+    assert 'RUNTIME_BENCHMARK_ENABLED' in job['if']
+    commands = '\n'.join(step.get('run', '') for step in job['steps'])
+    assert 'probes/w6_performance/runtime_interface.py' in commands
+    assert 'qemu-system-misc' in commands
 
 
 def test_single_scheduled_entry_dispatches_w3_w4_w6():

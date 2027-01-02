@@ -1,0 +1,65 @@
+name: Runtime integration
+
+on:
+  pull_request:
+    paths:
+      - scratchv/llm/runtime/**
+      - scratchv/llm/builder/**
+      - tests/test_runtime_interface.py
+      - tests/llm-deploy/runtime/**
+      - .github/workflows/runtime-integration.yml
+  push:
+    branches: [main]
+    paths:
+      - scratchv/llm/runtime/**
+      - scratchv/llm/builder/**
+      - tests/test_runtime_interface.py
+      - tests/llm-deploy/runtime/**
+      - .github/workflows/runtime-integration.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-integration-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  runtime-integration:
+    name: Runtime integration (QEMU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SCRATCHV_REQUIRE_RUNTIME_QEMU: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install RISC-V tools
+        run: |
+          set -euo pipefail
+          if ! command -v clang >/dev/null || ! command -v ld.lld >/dev/null \
+             || ! command -v qemu-system-riscv64 >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y clang lld qemu-system-misc
+          fi
+          clang --version | head -1
+          qemu-system-riscv64 --version | head -1
+      - name: Install runtime test dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e . numpy==2.2.6 pytest==9.1.1 ziglang==0.14.1
+          python -m pip check
+      - name: Run real QEMU runtime integration
+        run: |
+          set -euo pipefail
+          python -m pytest --confcutdir=tests/llm-deploy/runtime \
+            tests/llm-deploy/runtime -q -p no:cacheprovider

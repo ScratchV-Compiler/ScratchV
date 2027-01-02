@@ -69,6 +69,14 @@ class QemuForward:
         self._lock = threading.Lock()
         self._next_step = 0
 
+    def _run_external(self, prepared: PreparedInputs, step_dir: Path,
+                      timeout: float, checkpoint):
+        # Keep module-level run_external patchable for legacy tests.
+        return run_external(
+            self.executable, prepared.as_feed(), step_dir,
+            timeout=timeout, cancelled=checkpoint,
+        )
+
     def _cancelled(self):
         if self.cancelled is not None and self.cancelled():
             return True
@@ -97,10 +105,7 @@ class QemuForward:
             self._next_step += 1
             checkpoint = self._cancelled if self.cancelled is not None or self.deadline is not None else None
             try:
-                output, report = run_external(
-                    self.executable, prepared.as_feed(), step_dir,
-                    timeout=timeout, cancelled=checkpoint,
-                )
+                output, report = self._run_external(prepared, step_dir, timeout, checkpoint)
                 # run_external already verifies every output element is finite;
                 # generate retains its full-output check before selecting a row.
                 if output.shape != (1, SEQ_LENGTH, self.vocab_size) or output.dtype != np.float32:
@@ -138,3 +143,23 @@ class QemuForward:
                 raise
         finally:
             self._lock.release()
+
+
+class RuntimeForward(QemuForward):
+    """QemuForward-compatible adapter that executes through the Runtime API."""
+
+    def __init__(self, executable: ExternalExecutable, output_dir, *,
+                 timeout: float = 3600.0, cancelled: Callable[[], bool] | None = None,
+                 deadline: float | None = None):
+        super().__init__(executable, output_dir, timeout=timeout,
+                         cancelled=cancelled, deadline=deadline)
+        from .api import Runtime
+        self.runtime = Runtime.from_executable(
+            executable, backend="qemu", qemu=executable.toolchain.qemu,
+        )
+
+    def _run_external(self, prepared: PreparedInputs, step_dir: Path,
+                      timeout: float, checkpoint):
+        return self.runtime.forward(
+            prepared.as_feed(), step_dir, timeout=timeout, cancelled=checkpoint,
+        )

@@ -58,6 +58,7 @@
 | [第二期课题划分](llm-deploy-v2.0/课题划分.md) | 29–39 号课题的主负责人、范围与验收 |
 | [运行时开发与优化准备（项目开始前，非课题）](llm-deploy-v2.0/runtime/运行时开发与优化建议.md) | 模型包与 ABI、QEMU/K1 后端、内核分派、前缀复用和运行时观测准备项 |
 | [运行时接口实现说明](llm-deploy-v2.0/runtime/运行时接口实现说明.md) | 模型包契约、Runtime API、QEMU/K1 后端接口、内核分派、前缀缓存和运行时指标 |
+| [运行时接口迁移指南](llm-deploy-v2.0/runtime/运行时接口迁移指南.md) | 旧 runtime/builder/QemuForward 接口迁移到新模型包和 Runtime API 的步骤与验证 |
 | [CODING_STANDARDS.md](reference/CODING_STANDARDS.md) | 代码风格规范 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
 
