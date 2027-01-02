@@ -55,6 +55,7 @@
 | [K1 成本模型](llm-deploy-v2.0/K1成本模型.md) | 第二期草案：按 SpacemiT K1 估算大模型优化收益的公式与参数 |
 | [第二期开发计划](llm-deploy-v2.0/LLM部署优化二期开发计划.md) | RVV 优化 + W8A8/KV8 量化，12 周排期与 CI 门禁 |
 | [第二期课题划分](llm-deploy-v2.0/课题划分.md) | 29–39 号课题的主负责人、范围与验收 |
+| [运行时开发与优化建议（评审稿）](llm-deploy-v2.0/运行时开发与优化建议.md) | 模型包与 ABI、QEMU/K1 后端、内核分派、前缀复用和运行时观测建议 |
 | [CODING_STANDARDS.md](reference/CODING_STANDARDS.md) | 代码风格规范 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 贡献指南 |
 
