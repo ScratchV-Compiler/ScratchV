@@ -53,7 +53,8 @@
     "tests/test_w3_*.py",
     "tests/test_w6_*.py",
     "tests/test_file_ram_transport.py",
-    "tests/test_phase_boundaries.py"
+    "tests/test_phase_boundaries.py",
+    "tests/test_runtime_interface.py"
   ],
   "w4": [
     ".github/workflows/w4-full-numeric.yml",

@@ -53,25 +53,24 @@ class KVCacheLayout:
         Prefill may process fewer positions than the cache capacity. Its K/V
         outputs still cover all 256 positions, exactly like Decode's inputs.
         """
-        from scratchv.ir.types import DataType
         if not prefill.inputs or len(prefill.inputs[0].shape) != 2:
             raise ValueError('Prefill input_ids must have shape [1, prefill_length]')
         prefill_length = _integer(prefill.inputs[0].shape[1], 'prefill_length',
                                   minimum=1, maximum=self.capacity)
         def spec(name, dtype, shape):
             return (name, dtype, shape)
-        expected_outputs = [spec('logits', DataType.FLOAT32, (1, 1, self.vocab_size))]
-        expected_outputs += [spec(name, DataType.FLOAT32, self.shape) for name in self.cache_names]
+        expected_outputs = [spec('logits', 'f32', (1, 1, self.vocab_size))]
+        expected_outputs += [spec(name, 'f32', self.shape) for name in self.cache_names]
         for artifact, is_decode in ((prefill, False), (decode, True)):
-            inputs = [spec('input_ids', DataType.INT64, (1, 1 if is_decode else prefill_length)),
-                      spec('attention_mask', DataType.FLOAT32,
+            inputs = [spec('input_ids', 'i64', (1, 1 if is_decode else prefill_length)),
+                      spec('attention_mask', 'f32',
                            (1, 1, 1, self.capacity) if is_decode else
                            (1, 1, prefill_length, prefill_length)),
-                      spec('position_ids' if is_decode else 'logit_index', DataType.INT64,
+                      spec('position_ids' if is_decode else 'logit_index', 'i64',
                            (1, 1) if is_decode else (1,))]
             if is_decode:
-                inputs += [spec('past.'+name, DataType.FLOAT32, self.shape) for name in self.cache_names]
-            actual = lambda values: [(v.name, v.dtype, tuple(v.shape)) for v in values]
+                inputs += [spec('past.'+name, 'f32', self.shape) for name in self.cache_names]
+            actual = lambda values: [(v.name, getattr(v.dtype, 'value', v.dtype), tuple(v.shape)) for v in values]
             if actual(artifact.inputs) != inputs or actual(artifact.outputs) != expected_outputs:
                 raise ValueError('Prefill/Decode tensors differ from KV ABI v1')
             if artifact.abi_version != 2 or artifact.constant_storage != 'external':
