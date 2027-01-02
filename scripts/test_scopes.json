@@ -25,7 +25,8 @@
     "tests/test_qemu_generation.py",
     "tests/test_weight_bundle.py",
     "tests/test_file_ram_transport.py",
-    "tests/test_phase_boundaries.py"
+    "tests/test_phase_boundaries.py",
+    "tests/test_runtime_interface.py"
   ],
   "cup": [],
   "phase2": []

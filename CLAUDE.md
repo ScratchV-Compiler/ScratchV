@@ -76,7 +76,7 @@ scratchv/           第一期编译器核心与共享底座
 scratchv_dag/       早期 SelectionDAG 基础设施
 docs/
   guide/            入门与比赛环境文档
-  topics/<NN-课题>/  第一期 14 个课题；第二期课题 29–35 建目录后放这里
+  topics/<NN-课题>/  第一期 14 个课题；第二期课题 29–39 建目录后放这里
   llm-deploy-v1.0/  第 1.5 期大模型部署准备（历史阶段）
   llm-deploy-v2.0/  第二期大模型部署优化专题（规划中）
   cnn-deploy-v1.0/  独立 CNN 接入 RV32IMF 计划

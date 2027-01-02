@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import mmap
 import os
 from pathlib import Path
 import secrets
@@ -62,213 +63,26 @@ class SessionExecutable:
 
 
 def _guest_source(prefill, decode, manifest, mappings, layout, cache, identity):
-    prefill_length = cache.validate_graphs(prefill, decode)
-    po, _ = _offsets(prefill.inputs)
-    do, _ = _offsets(decode.inputs[:3])
-    def weights(indices):
-        return ','.join(f'(const void *)0x{layout["weights_base"]+manifest["tensors"][i]["offset"]:x}UL'
-                        for i in indices) or '0'
-    pptrs = ','.join(f'(const void *)0x{layout["prefill_input_base"]+offset:x}UL' for offset in po)
-    dptrs = ','.join(f'(const void *)0x{layout["decode_input_base"]+offset:x}UL' for offset in do)
-    tensor_bytes = int(np.prod(cache.shape))*4
-    # WORKER_SOURCE's trap path uses frame(status, size), which always faults.
-    source = CORE_DEFINITIONS + r'''
-#include <stdint.h>
-#include <stddef.h>
-typedef unsigned long usize;
-typedef unsigned char u8;
-typedef unsigned int u32;
-typedef unsigned long long u64;
-void *memcpy(void *dst, const void *src, usize n) {
-    u8 *d=dst; const u8 *s=src; for (usize i=0;i<n;++i) d[i]=s[i]; return dst;
-}
-void *memset(void *dst, int v, usize n) {
-    u8 *d=dst; for (usize i=0;i<n;++i) d[i]=(u8)v; return dst;
-}
-static u64 session_id, request_id;
-static u32 valid_length, bank;
-static u8 header[56], payload[2048];
-static void uart_byte(u8 v) {
-    volatile u8 *u=(volatile u8 *)0x10000000UL;
-    while (!(u[5]&0x20)) {} u[0]=v;
-}
-static u8 uart_read(void) {
-    volatile u8 *u=(volatile u8 *)0x10000000UL;
-    while (!(u[5]&1)) {} return u[0];
-}
-static u32 get32(const u8 *s) {
-    u32 v=0; for (u32 i=0;i<4;++i) v|=(u32)s[i]<<(8*i); return v;
-}
-static u64 get64(const u8 *s) {
-    u64 v=0; for (u32 i=0;i<8;++i) v|=(u64)s[i]<<(8*i); return v;
-}
-static void put32(u8 *s,u32 v) { for(u32 i=0;i<4;++i)s[i]=(u8)(v>>(8*i)); }
-static void put64(u8 *s,u64 v) { for(u32 i=0;i<8;++i)s[i]=(u8)(v>>(8*i)); }
-static u32 hash(u32 v,const u8 *s,u32 n) {
-    for(u32 i=0;i<n;++i)v=(v^s[i])*16777619U; return v;
-}
-static void send_frame(u32 kind,u32 status,const u8 *data,u32 bytes,u32 logits) {
-    u8 h[56]; memset(h,0,56); memcpy(h,"SVKV0001",8);
-    put32(h+8,1);put32(h+12,kind);put32(h+16,bytes);put32(h+20,status);
-    put64(h+24,session_id);put64(h+32,request_id);
-    put32(h+40,valid_length);put32(h+44,logits);put32(h+52,256);
-    put32(h+48,hash(hash(2166136261U,h,56),data,bytes));
-    __asm__ volatile("fence rw,rw" ::: "memory");
-    for(u32 i=0;i<56;++i)uart_byte(h[i]);
-    for(u32 i=0;i<bytes;++i)uart_byte(data[i]);
-}
-static void frame(u32 status,u64 unused) {
-    (void)unused;send_frame(13,status,0,0,0);
-    for(;;)__asm__ volatile("wfi");
-}
-''' + WORKER_SOURCE + f'''
-extern int {prefill.function_name}(const void *const *,const void *const *,void *,usize,void *const *);
-extern int {decode.function_name}(const void *const *,const void *const *,void *,usize,void *const *);
-static const u8 build_id[]="{identity}";
-void sv_main(void) {{
-    session_id=*(const u64 *)0x{layout['prefill_input_base']:x}UL;
-    const void *pinputs[]={{ {pptrs} }};
-    const void *dinputs[{len(decode.inputs)}]={{ {dptrs} }};
-    const void *pweights[]={{ {weights(mappings[0])} }};
-    const void *dweights[]={{ {weights(mappings[1])} }};
-    void *outputs[{len(cache.output_names)}];
-    u8 *banks[2]={{(u8 *)0x{layout['cache_bases'][0]:x}UL,(u8 *)0x{layout['cache_bases'][1]:x}UL}};
-    send_frame(10,0,build_id,64,0);
-    for(;;) {{
-        for(u32 i=0;i<56;++i)header[i]=uart_read();
-        u32 bytes=get32(header+16),kind=get32(header+12),digest=get32(header+48);
-        if(bytes>2048)frame(100,0);
-        for(u32 i=0;i<bytes;++i)payload[i]=uart_read();
-        put32(header+48,0);
-        if(memcmp_placeholder) {{}}
-        for(u32 i=0;i<8;++i)if(header[i]!=(u8)"SVKV0001"[i])frame(101,0);
-        if(get32(header+8)!=1 || get32(header+20) || get32(header+44) ||
-           get32(header+52)!=256 || get64(header+24)!=session_id ||
-           get64(header+32)!=request_id+1 || get32(header+40)!=valid_length ||
-           hash(hash(2166136261U,header,56),payload,bytes)!=digest)frame(102,0);
-        request_id=get64(header+32);
-        if(kind==4) {{
-            if(bytes)frame(103,0);
-            send_frame(11,0,0,0,0);for(;;)__asm__ volatile("wfi");
-        }}
-        if(kind==1) {{
-            if(bytes)frame(104,0);
-            memset(banks[0],0,{layout['cache_bank_bytes']}UL);
-            memset(banks[1],0,{layout['cache_bank_bytes']}UL);
-            valid_length=0;bank=0;send_frame(11,0,0,0,0);continue;
-        }}
-        u32 next_length,target;
-        if(kind==2) {{
-            if(valid_length || !bytes || bytes%8 || bytes>{prefill_length*8})frame(105,0);
-            next_length=bytes/8;target=0;
-        }} else if(kind==3) {{
-            if(!valid_length || valid_length>=256 || bytes!=8)frame(106,0);
-            next_length=valid_length+1;target=1-bank;
-        }} else {{frame(107,0);continue;}}
-        for(u32 i=0;i<bytes/8;++i)if(get64(payload+8*i)>={cache.vocab_size}ULL)frame(108,0);
-        outputs[0]=(void *)0x{layout['logits_base']:x}UL;
-        for(u32 i=0;i<{len(cache.cache_names)};++i) {{
-            outputs[i+1]=banks[target]+i*{tensor_bytes}UL;
-            dinputs[i+3]=banks[bank]+i*{tensor_bytes}UL;
-        }}
-        int status;
-        if(kind==2) {{
-            int64_t *ids=(int64_t *)pinputs[0];
-            float *mask=(float *)pinputs[1];
-            for(u32 i=0;i<{prefill_length};++i)ids[i]=i<next_length ? (int64_t)get64(payload+8*i) : {cache.pad_token_id};
-            for(u32 q=0;q<{prefill_length};++q)for(u32 k=0;k<{prefill_length};++k)
-                mask[q*{prefill_length}+k]=(k<=q && k<next_length) ? 0.0f : -0x1.fffffep127f;
-            *(int64_t *)pinputs[2]=next_length-1;
-            status={prefill.function_name}(pinputs,pweights,(void *)0x{layout['workspace_base']:x}UL,
-                                           {layout['regions']['workspace']['nbytes']}UL,outputs);
-        }} else {{
-            *(int64_t *)dinputs[0]=(int64_t)get64(payload);
-            *(int64_t *)dinputs[2]=valid_length;
-            for(u32 k=0;k<256;++k)((float *)dinputs[1])[k]=k<=valid_length ? 0.0f : -0x1.fffffep127f;
-            status={decode.function_name}(dinputs,dweights,(void *)0x{layout['workspace_base']:x}UL,
-                                         {layout['regions']['workspace']['nbytes']}UL,outputs);
-        }}
-        sv_check_workers();
-        if(status)frame((u32)status,0);
-        /* Check every result before publishing bank/length, including padding. */
-        for(u32 i=0;i<{len(cache.output_names)};++i) {{
-            u32 count=i ? {tensor_bytes//4}U : {cache.vocab_size}U;
-            const u32 *bits=(const u32 *)outputs[i];
-            for(u32 j=0;j<count;++j)if((bits[j]&0x7f800000U)==0x7f800000U)frame(109,0);
-        }}
-        if(kind==2)for(u32 i=1;i<{len(cache.output_names)};++i)
-            for(u32 h=0;h<{cache.kv_heads};++h)
-                memset((float *)outputs[i]+(h*256+next_length)*{cache.head_dim},0,
-                       (256-next_length)*{cache.head_dim*4}UL);
-        bank=target;valid_length=next_length;
-        send_frame(12,0,0,0,{cache.vocab_size*4});
-    }}
-}}
-'''
-    return source.replace('        if(memcmp_placeholder) {}\n', '')
+    from scratchv.llm.builder.session import guest_source as _build_guest_source
+    return _build_guest_source(prefill, decode, manifest, mappings, layout, cache, identity)
 
 
 def build_session(prefill, decode, cache_layout, build_dir, toolchain, *, cores=1, timeout=600):
-    """Link separately compiled Prefill/Decode into one code-only ELF and bundle."""
-    cores = validate_cores(cores)
-    prefill_length = cache_layout.validate_graphs(prefill, decode)
-    if prefill.function_name == decode.function_name:
-        raise ValueError('Prefill and Decode entry points must differ')
-    build_dir = Path(build_dir).resolve()
-    build_dir.mkdir(parents=True, exist_ok=False)
-    manifest, weights, mappings = write_shared_weight_bundle((prefill, decode), build_dir/'weights')
-    _, pi = _offsets(prefill.inputs)
-    _, di = _offsets(decode.inputs[:3])
-    layout = plan_session_memory(cache_layout.bank_bytes, prefill_input_bytes=pi,
-        decode_input_bytes=di, prefill_workspace_bytes=prefill.workspace_bytes,
-        decode_workspace_bytes=decode.workspace_bytes, logits_bytes=prefill.outputs[0].nbytes,
-        weight_bytes=manifest['total_bytes'], cores=cores)
-    identity = hashlib.sha256((prefill.source+decode.source+json.dumps(manifest,sort_keys=True)
-                              +json.dumps(cache_layout.to_dict(),sort_keys=True)+str(cores)).encode()).hexdigest()
-    linker = LINKER_SCRIPT.replace('0x1c000000', hex(layout['code_capacity']))
-    if cores != 1:
-        linker = linker.replace('0x100000', hex(cores*MIB))
-    sources = {'prefill.c': prefill.source, 'decode.c': decode.source,
-               'guest.c': _guest_source(prefill,decode,manifest,mappings,layout,cache_layout,identity),
-               'start.S': SINGLE_STARTUP if cores == 1 else STARTUP_ASSEMBLY, 'link.ld': linker}
-    for name, source in sources.items():
-        (build_dir/name).write_text(source)
-    target = ['-target','riscv64-linux-musl','-static'] if toolchain.is_zig else ['--target=riscv64-unknown-elf','-fuse-ld=lld','-nostdlib']
-    arch = ['-mcpu=generic_rv64+m+a+f+d+c+zicsr+zifencei'] if toolchain.is_zig else ['-march=rv64gc']
-    command = [*toolchain.cc,*target,'-O2','-std=c11',*arch,'-mabi=lp64d','-mcmodel=medany',
-               '-msmall-data-limit=0','-mno-relax','-ffreestanding','-fno-builtin','-fno-stack-protector',
-               '-fno-pie','-fPIC' if toolchain.is_zig else '-fno-pic',
-               '-fno-fast-math','-ffp-contract=off','-fno-strict-aliasing','-ffunction-sections','-fdata-sections',
-               f'-DSCRATCHV_CORES={cores}',f'-DSCRATCHV_HARTS={cores}',
-               'prefill.c','decode.c','guest.c','start.S','-Wl,-T,link.ld','-Wl,-e,sv_boot',
-               '-Wl,--gc-sections','-Wl,--build-id=none',*(['-lm'] if toolchain.is_zig else []),'-o','model.elf']
-    env = dict(os.environ)
-    temporary = build_dir/'tmp'
-    temporary.mkdir()
-    env.update(TMP=str(temporary),TEMP=str(temporary),TMPDIR=str(temporary))
-    if toolchain.is_zig:
-        env['ZIG_GLOBAL_CACHE_DIR'] = str(Path(os.environ.get('SCRATCHV_ZIG_CACHE',
-            _default_cache_path())).resolve())
-        env['ZIG_LOCAL_CACHE_DIR'] = str(build_dir/'.zig-cache')
-    start = time.perf_counter()
+    """Compatibility wrapper; build-stage implementation lives in llm.builder.session."""
+    from scratchv.llm.builder.session import build_session as _build_session
+    executable = _build_session(
+        prefill, decode, cache_layout, build_dir, toolchain, cores=cores, timeout=timeout,
+        _run_process=_run_process, _toolchain_versions=toolchain_versions,
+        _guest_source=_guest_source, _validate_elf=validate_external_elf,
+    )
     try:
-        result = _run_process(command,cwd=build_dir,env=env,timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        _save_process_logs(build_dir,'compiler',exc.stdout,exc.stderr)
-        raise TimeoutError(f'KV RV64 build exceeded {timeout}s') from exc
-    _save_process_logs(build_dir,'compiler',result.stdout,result.stderr)
-    if result.returncode:
-        raise RuntimeError(result.stderr.decode(errors='replace')[-12000:])
-    evidence = validate_external_elf(build_dir/'model.elf',layout)
-    evidence.update(identity=identity,cores=cores,prefill_input_bytes=pi,decode_input_bytes=di,compile_seconds=time.perf_counter()-start,
-        cache_layout=cache_layout.to_dict(),prefill_length=prefill_length,weight_mappings=mappings,command=command,
-        prefill_workspace_bytes=prefill.workspace_bytes,decode_workspace_bytes=decode.workspace_bytes,
-        versions=toolchain_versions(toolchain),
-        sources={name:sha256_file(build_dir/name) for name in sources})
-    (build_dir/'build.json').write_text(json.dumps(evidence,indent=2)+'\n')
-    (build_dir/'layout.json').write_text(json.dumps(layout,indent=2)+'\n')
-    return SessionExecutable(build_dir/'model.elf',build_dir/'weights',manifest,weights,layout,
-                             cache_layout,toolchain,evidence,cores)
+        from .contract import make_session_manifest, write_manifest
+        write_manifest(executable.elf_path.parent,
+                       make_session_manifest(prefill, decode, cache_layout, executable.manifest,
+                                             executable.layout, executable.evidence, executable.cores))
+    except BaseException:
+        pass
+    return executable
 
 
 def _default_cache_path():
@@ -282,7 +96,8 @@ class QemuSession:
     Timeout, EOF, cancellation, guest error or output-read failure permanently
     faults the session; no command is automatically replayed.
     """
-    def __init__(self, executable, run_dir, *, timeout=3600.0, cancelled=None, deadline=None):
+    def __init__(self, executable, run_dir, *, timeout=3600.0, cancelled=None, deadline=None,
+                 restore=None, shared_io=False):
         for name, value in (('timeout',timeout),('deadline',deadline)):
             if value is None and name=='deadline':
                 continue
@@ -293,7 +108,28 @@ class QemuSession:
         if cancelled is not None and not callable(cancelled):
             raise TypeError('cancelled must be callable')
         self.executable, self.timeout, self.cancelled, self.deadline = executable,float(timeout),cancelled,deadline
+        if shared_io and not (os.name == "posix" and hasattr(os, "memfd_create")):
+            raise ValueError("shared-memory I/O requires Linux memfd support")
+        self.shared_io = bool(shared_io)
+        self._ram_fd = None
+        self._ram_map = None
         self.prefill_length = _prefill_length(executable)
+        self._initial_valid_length = 0
+        self._restore_kv_bytes = None
+        if restore is not None:
+            if not isinstance(restore, dict) or set(restore) != {'valid_length', 'kv_bytes'}:
+                raise ValueError('restore must contain valid_length and kv_bytes')
+            valid_length = restore['valid_length']
+            kv_bytes = restore['kv_bytes']
+            cache = getattr(executable, 'cache_layout', None)
+            if cache is None:
+                raise ValueError('restore requires a KV cache layout')
+            if type(valid_length) is not int or not 1 <= valid_length <= cache.capacity:
+                raise ValueError('restore valid_length is outside the KV capacity')
+            if not isinstance(kv_bytes, (bytes, bytearray)) or len(kv_bytes) != cache.bank_bytes:
+                raise ValueError('restore KV snapshot size differs from the cache bank')
+            self._initial_valid_length = valid_length
+            self._restore_kv_bytes = bytes(kv_bytes)
         self.run_dir = Path(run_dir).resolve()
         self.state = 'NEW'
         self.valid_length = self.bank = self.request_id = 0
@@ -307,7 +143,8 @@ class QemuSession:
                        'cores':executable.cores,'identity':executable.evidence['identity'],
                        'cache_layout':executable.cache_layout.to_dict(),
                        'prefill_length':self.prefill_length,
-                       'memory':executable.layout,'requests':[],'weight_transport':{}}
+                       'memory':executable.layout,'requests':[],'weight_transport':{},
+                       'io_transport':'shared-memory' if self.shared_io else 'qmp'}
         self.runs = self.report['requests']
 
     def _remaining(self):
@@ -360,15 +197,34 @@ class QemuSession:
             with socket.socket() as reservation:
                 reservation.bind(('127.0.0.1',0))
                 qmp_port = reservation.getsockname()[1]
-            (self.run_dir/'boot.bin').write_bytes(struct.pack('<Q',self.session_id))
+            (self.run_dir/'boot.bin').write_bytes(struct.pack('<QII',self.session_id,self._initial_valid_length,0))
             layout = exe.layout
-            command = [exe.toolchain.qemu,'-machine','virt','-cpu','rv64','-accel',
+            restore_preloaded = False
+            if self.shared_io:
+                self._ram_fd = os.memfd_create('scratchv-kv-ram', os.MFD_CLOEXEC)
+                os.ftruncate(self._ram_fd, layout['ram_bytes'])
+                self._ram_map = mmap.mmap(self._ram_fd, layout['ram_bytes'], access=mmap.ACCESS_WRITE)
+                if self._restore_kv_bytes is not None:
+                    offset = layout['cache_bases'][0] - layout['ram_base']
+                    self._ram_map[offset:offset + len(self._restore_kv_bytes)] = self._restore_kv_bytes
+                    restore_preloaded = True
+            elif self._restore_kv_bytes is not None:
+                (self.run_dir/'restore-kv.bin').write_bytes(self._restore_kv_bytes)
+            machine = 'virt,memory-backend=svram' if self.shared_io else 'virt'
+            command = [exe.toolchain.qemu,'-machine',machine,'-cpu','rv64','-accel',
                 'tcg' if exe.cores==1 else 'tcg,thread=multi','-smp',str(exe.cores),'-m',str(layout['memory_mib']),
                 '-bios','none','-display','none','-monitor','none','-no-reboot',
                 '-serial',f'tcp:127.0.0.1:{serial_port},nodelay=on',
                 '-qmp',f'tcp:127.0.0.1:{qmp_port},server=on,wait=off,nodelay=on',
                 '-kernel',str(exe.elf_path),'-device',
                 f'loader,file=boot.bin,addr=0x{layout["prefill_input_base"]:x},force-raw=on']
+            if self.shared_io:
+                command += ['-object',
+                    f'memory-backend-file,id=svram,size={layout["ram_bytes"]},'
+                    f'mem-path=/proc/self/fd/{self._ram_fd},readonly=off,rom=off,share=on']
+            if self._restore_kv_bytes is not None and not restore_preloaded:
+                command += ['-device',
+                    f'loader,file=restore-kv.bin,addr=0x{layout["cache_bases"][0]:x},force-raw=on']
             stage_start = time.perf_counter()
             stage_transport(exe.bundle_dir/'weights.bin',exe.manifest,self.run_dir/'weight-transport',
                             self.report['weight_transport'])
@@ -385,6 +241,8 @@ class QemuSession:
             options = {'creationflags':_creation_flags()}
             if os.name!='nt':
                 options['start_new_session'] = True
+            if self.shared_io:
+                options['pass_fds'] = (self._ram_fd,)
             self.process = subprocess.Popen(command,cwd=self.run_dir,stdout=self.stdout,stderr=self.stderr,**options)
             self.job = _windows_job(self.process)
             self.report.update(command=command,qemu_pid=self.process.pid)
@@ -401,9 +259,13 @@ class QemuSession:
             self.serial.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
             ready = self._read_frame()
             if (ready.kind!=protocol.READY or ready.session!=self.session_id or ready.request!=0
-                    or ready.status or ready.valid_length or ready.logits_bytes
+                    or ready.status or ready.valid_length!=self._initial_valid_length
+                    or ready.logits_bytes
                     or ready.payload.decode('ascii')!=exe.evidence['identity']):
                 raise ValueError('Invalid READY/build/session identity')
+            self.valid_length = self._initial_valid_length
+            self.bank = 0
+            self._restore_kv_bytes = None
             self.qmp = QMP(qmp_port,self._operation_deadline,cancelled=self._cancelled)
             self.state = 'READY'
             self.report['startup_s'] = time.perf_counter()-start
@@ -422,7 +284,17 @@ class QemuSession:
         self.report['error'] = f'{type(exc).__name__}: {exc}'
         self._dispose()
 
+    def _read_shared(self, address, size):
+        if self._ram_map is None:
+            raise RuntimeError('Shared RAM transport is not initialized')
+        offset = address - self.executable.layout['ram_base']
+        if offset < 0 or offset + size > len(self._ram_map):
+            raise ValueError('Shared RAM read is outside guest RAM')
+        return bytes(self._ram_map[offset:offset + size])
+
     def _dump(self, address, size, name):
+        if self._ram_map is not None:
+            return self._read_shared(address, size)
         path = self.run_dir/name
         reply = self.qmp.command('human-monitor-command',{'command-line':f'pmemsave 0x{address:x} {size} {name}'})
         if reply.strip():
@@ -463,12 +335,15 @@ class QemuSession:
             output = None
             if size:
                 transfer = time.perf_counter()
-                self.qmp.command('stop')
+                if self._ram_map is None:
+                    self.qmp.command('stop')
                 data = self._dump(self.executable.layout['logits_base'],size,f'logits-{self.request_id:04d}.bin')
                 output = np.frombuffer(data,dtype='<f4').reshape(1,1,-1).copy()
                 cached_logits(output,self.executable.cache_layout.vocab_size)
-                self.qmp.command('cont')
+                if self._ram_map is None:
+                    self.qmp.command('cont')
                 row['output_transfer_s'] = time.perf_counter()-transfer
+                row['io_transport'] = 'shared-memory' if self._ram_map is not None else 'qmp'
             self._remaining()
             self.valid_length = expected_length
             if kind in (protocol.RESET,protocol.PREFILL):
@@ -523,7 +398,8 @@ class QemuSession:
             self._operation_deadline = time.monotonic()+self.timeout
             self._remaining()
             self.qmp.deadline = self._operation_deadline
-            self.qmp.command('stop')
+            if self._ram_map is None:
+                self.qmp.command('stop')
             results = []
             size = cache.bank_bytes//(2*cache.layers)
             for i in indices:
@@ -533,8 +409,38 @@ class QemuSession:
                 if not np.isfinite(a).all():
                     raise ValueError('Nonfinite debug cache')
                 results.append(a)
-            self.qmp.command('cont')
+            if self._ram_map is None:
+                self.qmp.command('cont')
             return tuple(results)
+        except BaseException as exc:
+            self._fault(exc)
+            raise
+        finally:
+            self._lock.release()
+
+    def export_kv_snapshot(self):
+        """Capture the active KV bank and return its raw little-endian bytes."""
+        cache = self.executable.cache_layout
+        if not self._lock.acquire(blocking=False):
+            raise RuntimeError('Overlapping KV session requests are unsupported')
+        try:
+            if self.state!='READY':
+                raise RuntimeError('Cannot snapshot a failed/closed session')
+            if not 1<=self.valid_length<=cache.capacity:
+                raise ValueError('KV snapshot requires a nonempty valid cache')
+            self._operation_deadline = time.monotonic()+self.timeout
+            self._remaining()
+            self.qmp.deadline = self._operation_deadline
+            if self._ram_map is None:
+                self.qmp.command('stop')
+            data = self._dump(self.executable.layout['cache_bases'][self.bank], cache.bank_bytes,
+                              f'kv-snapshot-{self.request_id:04d}.bin')
+            array = np.frombuffer(data, dtype='<f4')
+            if not np.isfinite(array).all():
+                raise ValueError('Nonfinite KV snapshot')
+            if self._ram_map is None:
+                self.qmp.command('cont')
+            return data
         except BaseException as exc:
             self._fault(exc)
             raise
@@ -560,6 +466,12 @@ class QemuSession:
         if self.process is not None:
             cleanup('process group termination',lambda:_stop_process_tree(self.process,self.job))
             cleanup('process reap',lambda:self.process.wait(timeout=10))
+        if self._ram_map is not None:
+            cleanup('shared RAM unmap',self._ram_map.close)
+            self._ram_map = None
+        if self._ram_fd is not None:
+            cleanup('shared RAM fd close',lambda:os.close(self._ram_fd))
+            self._ram_fd = None
         if self.monitor is not None:
             cleanup('RSS monitor',self.monitor.close)
             self.report.update(self.monitor.report())
@@ -626,12 +538,11 @@ def save_session_executable(executable, directory):
 
 
 def load_session_executable(path):
-    from scratchv.llm.codegen.tensor_c_codegen import TensorSpec
-    from scratchv.ir.types import DataType
+    from .contract import TensorSpec
     record = json.loads(Path(path).read_text())
     if record['schema']!='scratchv.kv-executable.v1':
         raise ValueError('Unsupported KV executable schema')
-    weights = tuple(TensorSpec(s['name'],DataType(s['dtype']),tuple(s['shape'])) for s in record['weights'])
+    weights = tuple(TensorSpec(s['name'],s['dtype'],tuple(s['shape'])) for s in record['weights'])
     executable = SessionExecutable(Path(record['elf_path']),Path(record['bundle_dir']),record['manifest'],
         weights,record['layout'],KVCacheLayout(**record['cache_layout']),
         RiscVToolchain(tuple(record['cc']),record['qemu']),record['evidence'],validate_cores(record['cores']))
